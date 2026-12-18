@@ -1,5 +1,5 @@
 /* ============================================================
-   student.js — منطق صفحه مستقل آزمون (با Supabase)
+   student.js — منطق صفحه مستقل آزمون (با Supabase و تصحیح دستی)
    ============================================================ */
 
 let studentCurrentExam = null;
@@ -12,6 +12,55 @@ let studentIsPreviewMode = false;
 let studentTimerInterval = null;
 let studentTimeLeft = 0;
 
+/* شناسه دستگاه برای محدودیت تلاش */
+function getDeviceId() {
+  let id = localStorage.getItem('nazrato_device_id');
+  if (!id) {
+    id = 'dev_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+    localStorage.setItem('nazrato_device_id', id);
+  }
+  return id;
+}
+
+/* تعداد تلاش‌های ثبت‌شده روی این دستگاه */
+function getAttemptsFromServerOrLocal(examId) {
+  const key = 'nazrato_attempts_' + examId;
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) { return []; }
+}
+
+async function recordAttempt(examId) {
+  const deviceId = getDeviceId();
+  const now = Date.now();
+  const list = getAttemptsFromServerOrLocal(examId);
+  list.push({ deviceId, timestamp: now });
+
+  try {
+    localStorage.setItem('nazrato_attempts_' + examId, JSON.stringify(list));
+  } catch (e) {}
+
+  /* ثبت در سرور (اختیاری) */
+  try {
+    const client = initSupabase();
+    if (client) {
+      const { data: exam } = await client.from('exams').select('id').eq('public_id', examId).single();
+      if (exam) {
+        await client.from('exam_responses').insert({
+          exam_id: exam.id,
+          student_name: 'ثبت تلاش',
+          answers: [],
+          auto_correct: 0,
+          auto_total: 0,
+          percentage: 0
+        });
+      }
+    }
+  } catch (e) {}
+}
+
+/* ===== شروع صفحه آزمون ===== */
 async function initStudentExam() {
   loadData();
   if (!appData.exams) appData.exams = [];
@@ -31,8 +80,8 @@ async function initStudentExam() {
     exam = appData.exams.find(e => e.id === examId);
     if (!exam) {
       try {
-        const previewData = sessionStorage.getItem('nazrato_preview_exam_' + examId);
-        if (previewData) exam = JSON.parse(previewData);
+        const pd = sessionStorage.getItem('nazrato_preview_exam_' + examId);
+        if (pd) exam = JSON.parse(pd);
       } catch (e) {}
     }
   }
@@ -45,14 +94,11 @@ async function initStudentExam() {
     }
   }
 
-  if (!exam) {
-    exam = appData.exams.find(e => e.id === examId);
-  }
-
+  if (!exam) exam = appData.exams.find(e => e.id === examId);
   if (!exam) {
     try {
-      const previewData = sessionStorage.getItem('nazrato_preview_exam_' + examId);
-      if (previewData) exam = JSON.parse(previewData);
+      const pd = sessionStorage.getItem('nazrato_preview_exam_' + examId);
+      if (pd) exam = JSON.parse(pd);
     } catch (e) {}
   }
 
@@ -84,12 +130,21 @@ async function initStudentExam() {
   const now = Date.now();
 
   if (!isPrev) {
+    /* مهلت شروع و پایان */
     if (s.startISO && new Date(s.startISO).getTime() > now) {
       renderStudentError('آزمون هنوز شروع نشده است', `زمان شروع آزمون: ${s.startTime || 'تعیین نشده'}.`);
       return;
     }
     if (s.endISO && new Date(s.endISO).getTime() < now) {
       renderStudentError('مهلت آزمون به پایان رسیده است', `زمان پایان آزمون: ${s.endTime || 'تعیین شده'}.`);
+      return;
+    }
+
+    /* محدودیت تعداد تلاش */
+    const maxAttempts = parseInt(s.maxAttempts) || 1;
+    const attempts = getAttemptsFromServerOrLocal(examId);
+    if (attempts.length >= maxAttempts) {
+      renderStudentError('محدودیت تلاش', `شما حداکثر ${toPersian(maxAttempts)} بار می‌توانید در این آزمون شرکت کنید.`);
       return;
     }
   }
@@ -210,12 +265,13 @@ function renderStudentStage() {
     if (ti.group === 'choice') {
       let opts = (q.options || []).map((o, origIdx) => ({ o, origIdx }));
       if (q.randomizeOptions) opts = shuffleArray(opts);
-      bodyHtml = `<div class="q-options-student">${opts.map(({ o, origIdx }) => {
+      /* شماره گزینه‌ها همیشه به ترتیب ۱..n نمایش داده می‌شود، حتی بعد از تصادفی‌سازی */
+      bodyHtml = `<div class="q-options-student">${opts.map(({ o, origIdx }, displayIdx) => {
         const txt = typeof o === 'string' ? o : o.text;
         let sel = false;
         if (q.type === 'multiple' && Array.isArray(studentSelectedAnswers[studentCurrentQIndex])) sel = studentSelectedAnswers[studentCurrentQIndex].includes(origIdx);
         else sel = studentSelectedAnswers[studentCurrentQIndex] === origIdx;
-        return `<div class="q-opt-student ${sel ? 'selected' : ''}" onclick="studentSelectOption(${studentCurrentQIndex},${origIdx})"><span>${escapeHtml(txt)}</span><span class="q-opt-num">${toPersian(origIdx + 1)}</span></div>`;
+        return `<div class="q-opt-student ${sel ? 'selected' : ''}" onclick="studentSelectOption(${studentCurrentQIndex},${origIdx})"><span>${escapeHtml(txt)}</span><span class="q-opt-num">${toPersian(displayIdx + 1)}</span></div>`;
       }).join('')}</div>`;
     } else if (q.type === 'long') {
       bodyHtml = `<textarea class="student-input-box" style="min-height:140px" placeholder="پاسخ خود را اینجا بنویسید..." oninput="studentSetTextAnswer(${studentCurrentQIndex},this.value);studentUpdateMainCounter()">${escapeHtml(studentSelectedAnswers[studentCurrentQIndex] || '')}</textarea><div class="student-counter" id="mainCounter">۰/۵۰۰۰</div>`;
@@ -401,7 +457,7 @@ async function studentSubmitExam() {
       totalMaxScore += maxSc; totalUserScore += userSc; autoTotal++;
       const isC = userSc > 0 && Math.abs(userSc - maxSc) < 0.001;
       if (isC) autoCorrect++;
-      return { type: q.type, text: q.text, userAnswer: ua.map(i => opts[i]?.text || '').join('، ') || '—', correctAnswer: opts.filter(o => (o.score || 0) > 0).map(o => o.text).join('، ') || '—', isCorrect: isC, auto: true, score: userSc, maxScore: maxSc };
+      return { type: q.type, text: q.text, userAnswer: ua.map(i => opts[i]?.text || '').join('، ') || '—', correctAnswer: opts.filter(o => (o.score || 0) > 0).map(o => o.text).join('، ') || '—', isCorrect: isC, auto: true, score: userSc, maxScore: maxSc, posScore: pos, negScore: neg };
     }
 
     if (['single', 'multiple', 'dropdown', 'province', 'rank'].includes(q.type)) {
@@ -417,10 +473,11 @@ async function studentSubmitExam() {
       totalMaxScore += maxSc; totalUserScore += sc; autoTotal++;
       const isC = sc > 0 && sc >= maxSc - 0.001;
       if (isC) autoCorrect++;
-      return { type: q.type, text: q.text, userAnswer: opt?.text || '—', correctAnswer: opts.filter(o => (o.score || 0) > 0).map(o => o.text).join('، ') || '—', isCorrect: isC, auto: true, score: sc, maxScore: maxSc };
+      return { type: q.type, text: q.text, userAnswer: opt?.text || '—', correctAnswer: opts.filter(o => (o.score || 0) > 0).map(o => o.text).join('، ') || '—', isCorrect: isC, auto: true, score: sc, maxScore: maxSc, posScore: pos, negScore: neg };
     } else {
+      /* سوالات تشریحی / غیر تستی: همیشه نیاز به تصحیح دستی (حتی اگر نمره داشته باشند) */
       manualCount++;
-      return { type: q.type, text: q.text, userAnswer: ua ?? '—', correctAnswer: q.correctText || '—', isCorrect: null, auto: false, score: pos, maxScore: pos };
+      return { type: q.type, text: q.text, userAnswer: ua ?? '—', correctAnswer: q.correctText || '—', isCorrect: null, auto: false, score: 0, maxScore: pos, posScore: pos, negScore: neg, needsManual: true };
     }
   });
 
@@ -428,12 +485,26 @@ async function studentSubmitExam() {
   if (totalMaxScore > 0) pct = Math.max(0, Math.min(100, Math.round(totalUserScore / totalMaxScore * 100)));
   else if (autoTotal > 0) pct = Math.round(autoCorrect / autoTotal * 100);
 
-  const resp = { id: 'r_' + Date.now(), studentName, date: new Date().toLocaleString('fa-IR'), autoCorrect, autoTotal, manualCount, pct, totalScore: totalUserScore, totalMaxScore, answers };
+  const resp = {
+    id: 'r_' + Date.now(),
+    studentName,
+    date: new Date().toLocaleString('fa-IR'),
+    autoCorrect,
+    autoTotal,
+    manualCount,
+    pct,
+    totalScore: totalUserScore,
+    totalMaxScore,
+    answers,
+    deviceId: getDeviceId()
+  };
 
   const stored = appData.exams.find(e => e.id === exam.id);
   if (stored) { stored.responses = stored.responses || []; stored.responses.push(resp); saveData(); }
 
   try { await submitResponseToServer(exam.id, resp); } catch (e) { console.warn('خطا در ثبت پاسخ در سرور:', e); }
+
+  await recordAttempt(exam.id);
 
   const inner = document.getElementById('studentInner');
   if (inner) {
@@ -441,7 +512,7 @@ async function studentSubmitExam() {
       <div class="success-card">
         <div class="s-icon"><i class="fa-solid fa-check"></i></div>
         <h3>پاسخ‌های شما ثبت شد</h3>
-        <p>پاسخ‌های شما با موفقیت ثبت شد. از اینکه در این آزمون شرکت کردید سپاسگزاریم.</p>
+        <p>پاسخ‌های شما با موفقیت ثبت شد. ${manualCount > 0 ? 'برخی سوالات نیاز به تصحیح دستی دارند.' : ''}</p>
         ${exam.settings?.showScore !== false ? `<p style="font-weight:800;color:#fff;font-size:1rem">نتیجه شما: ${toPersian(pct)}٪</p>` : ''}
       </div>
     `;

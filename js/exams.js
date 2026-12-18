@@ -1,7 +1,10 @@
 /* ============================================================
-   exams.js — مدیریت آزمون‌ها
+   exams.js — مدیریت آزمون‌ها (کامل با اتصال به Supabase)
+   شامل: لیست آزمون‌ها، ویزارد ساخت، باز کردن جزئیات،
+   عملیات آزمون (پیش‌نمایش، لینک، حذف، انتشار، کپی)
    ============================================================ */
 
+/* ===== رندر لیست آزمون‌ها ===== */
 function renderExamsList() {
   const c = document.getElementById('examsList');
   if (!c) return;
@@ -27,6 +30,9 @@ function renderExamsList() {
       st === 'published' ? 'منتشر شده' :
       st === 'editing'   ? 'در حال ویرایش' : 'به اتمام رسیده';
 
+    /* تعداد پاسخ‌ها: اگر responses موجود بود، از طول آن، وگرنه ۰ */
+    const responsesCount = Array.isArray(ex.responses) ? ex.responses.length : 0;
+
     return `
       <div class="list-card" onclick="openExamDetail('${ex.id}')">
         <div class="lc-right">
@@ -37,14 +43,15 @@ function renderExamsList() {
         </div>
         <div class="lc-left">
           <div class="lc-status ${stCls}">${stLabel}</div>
-          <div class="lc-answers">${toPersian((ex.responses || []).length)} پاسخ</div>
+          <div class="lc-answers">${toPersian(responsesCount)} پاسخ</div>
         </div>
       </div>
     `;
   }).join('');
 }
 
-function openExamDetail(id) {
+/* ===== باز کردن جزئیات آزمون ===== */
+async function openExamDetail(id) {
   const ex = appData.exams.find(e => e.id === id);
   if (!ex) return;
 
@@ -56,8 +63,26 @@ function openExamDetail(id) {
 
   navigateMain('examDetail');
   if (typeof switchExamTab === 'function') switchExamTab('questions');
+
+  /* تلاش برای دریافت پاسخ‌های جدید از سرور (اختیاری) */
+  if (typeof loadResponsesFromServer === 'function') {
+    try {
+      const serverResponses = await loadResponsesFromServer(ex.id);
+      if (Array.isArray(serverResponses) && serverResponses.length > 0) {
+        ex.responses = serverResponses;
+        saveData();
+        renderExamsList();
+        if (currentExamTab === 'results' && typeof renderExamResults === 'function') {
+          renderExamResults();
+        }
+      }
+    } catch (e) {
+      console.warn('خطا در دریافت پاسخ‌ها از سرور:', e);
+    }
+  }
 }
 
+/* ===== تغییر تب در جزئیات آزمون ===== */
 function switchExamTab(tab) {
   currentExamTab = tab;
 
@@ -78,9 +103,13 @@ function switchExamTab(tab) {
   setTimeout(() => updateIndicator('examDock', 'examIndicator'), 60);
 }
 
+/* ============================================================
+   عملیات‌های آزمون
+   ============================================================ */
 function detailAction(action) {
   if (!currentExam) return;
 
+  /* --- پیش‌نمایش: انتقال داده از طریق sessionStorage --- */
   if (action === 'preview') {
     saveData();
 
@@ -93,6 +122,7 @@ function detailAction(action) {
         sessionStorage.setItem('nazrato_preview_bg_' + currentExam.id, currentExam.bg);
       }
     } catch (e) {
+      console.warn('sessionStorage پر است:', e);
       showToast('حجم داده زیاد است. لطفاً تصویر کوچک‌تری انتخاب کنید.', 'fa-triangle-exclamation');
       return;
     }
@@ -104,8 +134,12 @@ function detailAction(action) {
     const w = window.open(url, '_blank');
     if (!w) {
       showToast('مرورگر پنجره جدید را مسدود کرد. لطفاً اجازه بدهید.', 'fa-triangle-exclamation');
+    } else {
+      showToast('صفحه پیش‌نمایش در تب جدید باز شد', 'fa-up-right-from-square');
     }
   }
+
+  /* --- دریافت لینک آزمون --- */
   else if (action === 'link') {
     saveData();
     const base = window.location.href.split('?')[0].split('#')[0];
@@ -114,34 +148,38 @@ function detailAction(action) {
     copyText(url);
     showToast('لینک آزمون کپی شد', 'fa-link');
   }
+
+  /* --- گزارش --- */
   else if (action === 'report') {
     if (typeof exportReport === 'function') exportReport(currentExam);
   }
+
+  /* --- حذف --- */
   else if (action === 'delete') {
     showGraphicModal(
       'warn',
       'حذف آزمون',
       'آیا از حذف این آزمون مطمئن هستید؟ این عمل قابل بازگشت نیست.',
-      () => {
-        const examId = currentExam.id;
-        appData.exams = appData.exams.filter(e => e.id !== examId);
+      async () => {
+        try {
+          if (typeof deleteExamFromServer === 'function') {
+            await deleteExamFromServer(currentExam.id);
+          }
+        } catch (e) {
+          console.warn('خطا در حذف از سرور:', e);
+        }
+
+        appData.exams = appData.exams.filter(e => e.id !== currentExam.id);
         saveData();
         currentExam = null;
         closeGraphicModal();
         navigateMain('exams');
         showToast('آزمون حذف شد', 'fa-trash-can');
-
-        if (typeof initSupabase === 'function') {
-          const client = initSupabase();
-          if (client) {
-            client.from('exams').delete().eq('public_id', examId)
-              .then(() => console.log('✅ آزمون از سرور حذف شد'))
-              .catch(e => console.warn('خطا در حذف از سرور:', e));
-          }
-        }
       }
     );
   }
+
+  /* --- انتشار / لغو انتشار --- */
   else if (action === 'publish') {
     if (currentExam.published) {
       currentExam.published = false;
@@ -158,12 +196,13 @@ function detailAction(action) {
     }
     renderExamsList();
 
-    if (typeof saveExamToServer === 'function' && currentExam) {
-      saveExamToServer(currentExam).then(ok => {
-        if (ok) console.log('✅ وضعیت انتشار در سرور ذخیره شد');
-      });
+    /* ذخیره در سرور */
+    if (typeof saveExamToServer === 'function') {
+      saveExamToServer(currentExam).catch(e => console.warn('خطا در ذخیره در سرور:', e));
     }
   }
+
+  /* --- کپی آزمون --- */
   else if (action === 'copy') {
     const cp = JSON.parse(JSON.stringify(currentExam));
     cp.id = 'ex_' + Date.now();
@@ -284,6 +323,7 @@ function renderWizard() {
   const body = document.getElementById('wizardBody');
   if (!body) return;
 
+  /* --- مرحله ۱ --- */
   if (wizardStep === 1) {
     body.innerHTML = `
       <div class="wizard-tabs">
@@ -310,6 +350,8 @@ function renderWizard() {
       </div>
     `;
   }
+
+  /* --- مرحله ۲ --- */
   else if (wizardStep === 2) {
     body.innerHTML = `
       <div class="field-label">تصویر پس‌زمینه</div>
@@ -361,6 +403,8 @@ function renderWizard() {
     renderWizThresholds();
     updateWizardBgPreview();
   }
+
+  /* --- مرحله ۳ --- */
   else if (wizardStep === 3) {
     body.innerHTML = `
       <div class="field-label">رسانه معرفی آزمون</div>
@@ -413,11 +457,9 @@ function renderWizard() {
       <button class="wizard-next" onclick="wizardNext()">مرحله بعد</button>
     `;
   }
-  else if (wizardStep === 4) {
-    const maxAttemptsVal = Number(wizardData.maxAttempts) || 1;
-    const totalTimeVal = Number(wizardData.totalTime) || 20;
-    const perQuestionVal = Number(wizardData.perQuestion) || 60;
 
+  /* --- مرحله ۴ --- */
+  else if (wizardStep === 4) {
     body.innerHTML = `
       <div class="setting-row">
         <div class="setting-label">بازگشت به سوال قبلی غیرفعال باشد</div>
@@ -448,7 +490,7 @@ function renderWizard() {
 
       <div class="field-label">حداکثر تعداد تلاش</div>
       <div class="field-box">
-        <input type="number" value="${maxAttemptsVal}" min="1"
+        <input type="number" id="wizMaxAttempts" value="${wizardData.maxAttempts}" min="1"
                onchange="wizardData.maxAttempts=parseInt(faNumToEn(this.value))||1">
       </div>
 
@@ -465,7 +507,7 @@ function renderWizard() {
       ${wizardData.timing === 'total' ? `
         <div class="field-label">زمان کل (دقیقه)</div>
         <div class="field-box">
-          <input type="number" value="${totalTimeVal}" min="1"
+          <input type="number" id="wizTotalTime" value="${wizardData.totalTime}" min="1"
                  onchange="wizardData.totalTime=parseInt(faNumToEn(this.value))||20">
         </div>
       ` : ''}
@@ -473,7 +515,7 @@ function renderWizard() {
       ${wizardData.timing === 'per' ? `
         <div class="field-label">زمان هر سوال (ثانیه)</div>
         <div class="field-box">
-          <input type="number" value="${perQuestionVal}" min="1"
+          <input type="number" id="wizPerTime" value="${wizardData.perQuestion}" min="1"
                  onchange="wizardData.perQuestion=parseInt(faNumToEn(this.value))||60">
         </div>
       ` : ''}
@@ -485,6 +527,7 @@ function renderWizard() {
   }
 }
 
+/* ===== آپلود تصویر پس‌زمینه در ویزارد ===== */
 function wizardBgUpload(e) {
   const f = e.target.files[0];
   if (!f) return;
@@ -512,6 +555,7 @@ function updateWizardBgPreview() {
   }
 }
 
+/* ===== آپلود رسانه معرفی ===== */
 function wizardMediaUpload(e) {
   const f = e.target.files[0];
   if (!f) return;
@@ -520,6 +564,7 @@ function wizardMediaUpload(e) {
   r.readAsDataURL(f);
 }
 
+/* ===== حد نصاب‌های ویزارد ===== */
 function addWizThreshold() {
   wizardData.thresholds.push({
     max: wizardData.thresholds.length + 1,
@@ -546,6 +591,7 @@ function renderWizThresholds() {
   `).join('');
 }
 
+/* ===== نهایی‌سازی ویزارد ===== */
 function finishWizard() {
   const id = 'ex_' + Date.now();
   const exam = {
@@ -591,9 +637,8 @@ function finishWizard() {
   openExamDetail(id);
   showToast('آزمون با موفقیت ایجاد شد', 'fa-circle-check');
 
+  /* ذخیره در سرور */
   if (typeof saveExamToServer === 'function') {
-    saveExamToServer(exam).then(ok => {
-      if (ok) console.log('✅ آزمون جدید در سرور ذخیره شد');
-    });
+    saveExamToServer(exam).catch(e => console.warn('خطا در ذخیره در سرور:', e));
   }
 }
