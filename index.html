@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <link rel="stylesheet" href="css/main.css">
 <link rel="stylesheet" href="css/sheets.css">
+<link rel="stylesheet" href="css/cloud.css">
 </head>
 <body>
 
@@ -406,6 +407,9 @@
 <div id="toast"></div>
 
 <!-- ===== بارگذاری اسکریپت‌ها ===== -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase-config.js"></script>
+<script src="js/supabase.js"></script>
 <script src="js/core.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/exams.js"></script>
@@ -414,17 +418,18 @@
 <script src="js/results.js"></script>
 <script>
 /* راه‌اندازی اولیه پنل مدیریت */
-window.addEventListener('DOMContentLoaded',()=>{
+window.addEventListener('DOMContentLoaded', async () => {
   loadData();
-  if(!appData.exams) appData.exams=[];
-  const hash=window.location.hash.replace('#','')||'exams';
-  navigateMain(hash==='examDetail'?'exams':hash,false);
+  if (!appData.exams) appData.exams = [];
+  const onlineReady = await window.NazratoCloud.startAdmin();
+  const hash = window.location.hash.replace('#','') || 'exams';
+  navigateMain(hash === 'examDetail' ? 'exams' : hash, false);
   renderFormsList();
   renderExamsList();
-  setTimeout(()=>{
+  setTimeout(() => {
     updateIndicator('mainDock','mainIndicator');
     updateIndicator('examDock','examIndicator');
-  },120);
+  }, 120);
 });
 </script>
 </body>
