@@ -48,9 +48,19 @@ function initStudentExam() {
   if (!exam) {
     renderStudentError(
       'آزمون یافت نشد',
-      'آزمون مورد نظر در این دستگاه ذخیره نشده است. لطفاً پروژه را روی یک سرور محلی (مثل http://localhost:8080) اجرا کنید تا داده‌ها بین صفحات به اشتراک گذاشته شوند.'
+      'آزمون مورد نظر در این دستگاه ذخیره نشده است. لطفاً از پنل مدیریت روی «پیش‌نمایش» کلیک کنید.'
     );
     return;
+  }
+
+  /* ۳. اگر تصویر پس‌زمینه در exam نبود، از sessionStorage بخوان */
+  if (!exam.bg) {
+    try {
+      const bg = sessionStorage.getItem('nazrato_preview_bg_' + examId);
+      if (bg) exam.bg = bg;
+    } catch (e) {
+      console.warn('خطا در خواندن تصویر پس‌زمینه:', e);
+    }
   }
 
   studentIsPreviewMode = isPrev;

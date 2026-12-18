@@ -1,7 +1,7 @@
 /* ============================================================
    exams.js — مدیریت آزمون‌ها
    شامل: لیست آزمون‌ها، ویزارد ساخت، باز کردن جزئیات،
-   عملیات آزمون (پیش‌نمایش، لینک، حذف، انتشار، کپی)
+   عملیات آزمون (پیش‌نمایش با sessionStorage، لینک، حذف، انتشار، کپی)
    ============================================================ */
 
 /* ===== رندر لیست آزمون‌ها ===== */
@@ -89,16 +89,25 @@ function switchExamTab(tab) {
 function detailAction(action) {
   if (!currentExam) return;
 
-  /* --- پیش‌نمایش در صفحه مستقل --- */
+  /* --- پیش‌نمایش: انتقال داده از طریق sessionStorage --- */
   if (action === 'preview') {
-    /* ذخیره آزمون در sessionStorage برای انتقال به تب جدید */
+    saveData();
+
+    /* ذخیره کل آزمون در sessionStorage (شامل تصویر پس‌زمینه) */
     try {
       sessionStorage.setItem(
         'nazrato_preview_exam_' + currentExam.id,
         JSON.stringify(currentExam)
       );
+
+      /* ذخیره جداگانه تصویر پس‌زمینه برای اطمینان */
+      if (currentExam.bg) {
+        sessionStorage.setItem('nazrato_preview_bg_' + currentExam.id, currentExam.bg);
+      }
     } catch (e) {
       console.warn('sessionStorage پر است:', e);
+      showToast('حجم داده زیاد است. لطفاً تصویر کوچک‌تری انتخاب کنید.', 'fa-triangle-exclamation');
+      return;
     }
 
     const base = window.location.href.split('?')[0].split('#')[0];
@@ -115,6 +124,7 @@ function detailAction(action) {
 
   /* --- دریافت لینک آزمون --- */
   else if (action === 'link') {
+    saveData();
     const base = window.location.href.split('?')[0].split('#')[0];
     const baseDir = base.substring(0, base.lastIndexOf('/') + 1);
     const url = `${baseDir}pages/exam.html?exam=${encodeURIComponent(currentExam.id)}`;
