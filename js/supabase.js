@@ -3,7 +3,7 @@
    ============================================================ */
 
 const SUPABASE_URL = 'https://ufwazytgxepsiyyfiyja.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVmd2F6eXRneGVwc2l5eWZpeWphIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc2MTEyMTksImV4cCI6MjExMzE4NzIxOX0.pm6iWYkBSK0m0uaY-U4n1KvYnGeHab0ln2k4oRXHkxs';
+const SUPABASE_ANON_KEY = 'sb_publishable_DPm6IjNZ7qF7j3xLZsM-UA_nCWONC9O';
 
 let supabaseClient = null;
 
@@ -21,15 +21,44 @@ async function ensureAuth() {
   const client = initSupabase();
   if (!client) return null;
 
-  const { data: userData } = await client.auth.getUser();
-  if (userData?.user) return userData.user;
+  try {
+    const { data: { user } } = await client.auth.getUser();
+    if (user) return user;
 
-  const { data, error } = await client.auth.signInAnonymously();
-  if (error) {
-    console.error('خطا در ورود ناشناس:', error);
+    const { data, error } = await client.auth.signInAnonymously();
+    if (error) throw error;
+    return data.user;
+  } catch (e) {
+    console.error('خطا در احراز هویت:', e);
     return null;
   }
-  return data.user;
+}
+
+async function uploadImageToServer(file, folder = 'backgrounds') {
+  const client = initSupabase();
+  if (!client) return null;
+
+  try {
+    await ensureAuth();
+
+    const ext = file.name.split('.').pop() || 'png';
+    const fileName = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
+
+    const { data, error } = await client.storage
+      .from('exam-images')
+      .upload(fileName, file, { upsert: true });
+
+    if (error) throw error;
+
+    const { data: urlData } = client.storage
+      .from('exam-images')
+      .getPublicUrl(fileName);
+
+    return urlData.publicUrl;
+  } catch (e) {
+    console.error('خطا در آپلود تصویر:', e);
+    return null;
+  }
 }
 
 async function saveExamToServer(exam) {
@@ -119,9 +148,9 @@ async function loadExamFromServer(publicId) {
       .map(q => ({
         type: q.type,
         text: q.text,
-        image: q.image_url,
+        image: q.image_url || '',
         required: q.required,
-        options: q.options
+        options: q.options || []
       }));
 
     const mainQuestions = (questions || [])
@@ -129,23 +158,23 @@ async function loadExamFromServer(publicId) {
       .map(q => ({
         type: q.type,
         text: q.text,
-        image: q.image_url,
+        image: q.image_url || '',
         required: q.required,
-        posScore: q.pos_score,
-        negScore: q.neg_score,
-        randomizeOptions: q.randomize_options,
+        posScore: parseFloat(q.pos_score) || 1,
+        negScore: parseFloat(q.neg_score) || 0,
+        randomizeOptions: q.randomize_options || false,
         min: q.min_value,
         max: q.max_value,
-        options: q.options
+        options: q.options || []
       }));
 
     return {
       id: exam.public_id,
       title: exam.title,
-      introText: exam.intro_text,
-      bg: exam.background_url,
-      duration: exam.duration,
-      published: exam.published,
+      introText: exam.intro_text || '',
+      bg: exam.background_url || '',
+      duration: exam.duration || 0,
+      published: exam.published || false,
       settings: exam.settings || {},
       thresholds: exam.thresholds || [],
       preQuestions,
@@ -188,83 +217,56 @@ async function submitResponseToServer(publicId, response) {
   }
 }
 
-/* ===== آپلود تصویر به Supabase Storage (با بهینه‌سازی) ===== */
-async function uploadImageToServer(file, folder = 'backgrounds') {
+async function loadResponsesFromServer(publicId) {
   const client = initSupabase();
-  if (!client) return null;
+  if (!client) return [];
 
   try {
-    const optimizedFile = await optimizeImage(file, 1920, 1080, 0.8);
+    const { data: exam } = await client
+      .from('exams')
+      .select('id')
+      .eq('public_id', publicId)
+      .single();
 
-    const fileName = `${folder}/${Date.now()}_${file.name}`;
-    const { data, error } = await client.storage
-      .from('exam-images')
-      .upload(fileName, optimizedFile, {
-        cacheControl: '3600',
-        upsert: false,
-        contentType: optimizedFile.type || 'image/jpeg'
-      });
+    if (!exam) return [];
+
+    const { data, error } = await client
+      .from('exam_responses')
+      .select('*')
+      .eq('exam_id', exam.id)
+      .order('created_at', { ascending: false });
 
     if (error) throw error;
 
-    const { data: urlData } = client.storage
-      .from('exam-images')
-      .getPublicUrl(fileName);
-
-    return urlData.publicUrl;
+    return (data || []).map(r => ({
+      id: r.id,
+      studentName: r.student_name,
+      date: new Date(r.created_at).toLocaleString('fa-IR'),
+      autoCorrect: r.auto_correct,
+      autoTotal: r.auto_total,
+      pct: parseFloat(r.percentage) || 0,
+      answers: r.answers || []
+    }));
   } catch (e) {
-    console.error('خطا در آپلود تصویر:', e);
-    return null;
+    console.error('خطا در دریافت پاسخ‌ها:', e);
+    return [];
   }
 }
 
-/* ===== بهینه‌سازی تصویر با Canvas ===== */
-function optimizeImage(file, maxWidth = 1920, maxHeight = 1080, quality = 0.8) {
-  return new Promise((resolve) => {
-    if (file.size < 200 * 1024) {
-      resolve(file);
-      return;
-    }
+async function deleteExamFromServer(publicId) {
+  const client = initSupabase();
+  if (!client) return false;
 
-    const img = new Image();
-    const url = URL.createObjectURL(file);
+  try {
+    const { error } = await client
+      .from('exams')
+      .delete()
+      .eq('public_id', publicId);
 
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-
-      let w = img.width;
-      let h = img.height;
-
-      if (w > maxWidth || h > maxHeight) {
-        const ratio = Math.min(maxWidth / w, maxHeight / h);
-        w = Math.round(w * ratio);
-        h = Math.round(h * ratio);
-      }
-
-      const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, w, h);
-
-      canvas.toBlob((blob) => {
-        if (blob) {
-          const newFile = new File([blob], file.name, {
-            type: 'image/jpeg',
-            lastModified: Date.now()
-          });
-          resolve(newFile);
-        } else {
-          resolve(file);
-        }
-      }, 'image/jpeg', quality);
-    };
-
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      resolve(file);
-    };
-
-    img.src = url;
-  });
+    if (error) throw error;
+    return true;
+  } catch (e) {
+    console.error('خطا در حذف آزمون از سرور:', e);
+    return false;
+  }
 }
