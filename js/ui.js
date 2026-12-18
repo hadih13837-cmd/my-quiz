@@ -1,10 +1,7 @@
 /* ============================================================
    ui.js — ناوبری، رابط کاربری، شیت‌ها، مودال‌ها
-   شامل: navigateMain، آپدیت indicator، renderFormsList،
-   بستن شیت‌ها، ریسپانسیو، ذخیره تنظیمات با اتصال به سرور
    ============================================================ */
 
-/* ===== آپدیت نشانگر نوار کناری ===== */
 function updateIndicator(dockId, indicatorId) {
   const dock = document.getElementById(dockId);
   const ind = document.getElementById(indicatorId);
@@ -20,7 +17,6 @@ function updateIndicator(dockId, indicatorId) {
   ind.style.left = (btnRect.left - dockRect.left) + 'px';
 }
 
-/* ===== ناوبری بین صفحات اصلی ===== */
 function navigateMain(page, push = true) {
   if (isStudentView) return;
 
@@ -69,7 +65,6 @@ window.addEventListener('resize', () => {
   updateIndicator('examDock', 'examIndicator');
 });
 
-/* ===== رندر لیست نظرسنجی‌ها ===== */
 function renderFormsList() {
   const c = document.getElementById('formsList');
   if (!c) return;
@@ -93,19 +88,16 @@ function renderFormsList() {
   `).join('');
 }
 
-/* ===== بستن شیت ===== */
 function closeSheet(id) {
   const el = document.getElementById(id);
   if (el) el.classList.remove('active');
 }
 
-/* ===== بستن مودال نتیجه ===== */
 function closeResultModal() {
   const el = document.getElementById('resultModal');
   if (el) el.classList.remove('active');
 }
 
-/* ===== ذخیره اطلاعات آزمون (با اتصال به سرور) ===== */
 function saveExamDetail() {
   if (!currentExam) return;
 
@@ -162,17 +154,12 @@ function saveExamDetail() {
 
   currentExam.updatedAt = new Date().toLocaleDateString('fa-IR');
 
-  /* ۱. ذخیره در localStorage */
   saveData();
 
-  /* ۲. ذخیره در سرور Supabase */
   if (typeof saveExamToServer === 'function') {
     saveExamToServer(currentExam).then(ok => {
-      if (ok) {
-        console.log('✅ آزمون در سرور ذخیره شد');
-      } else {
-        console.warn('⚠️ ذخیره در سرور ناموفق بود (فقط محلی ذخیره شد)');
-      }
+      if (ok) console.log('✅ آزمون در سرور ذخیره شد');
+      else console.warn('⚠️ ذخیره در سرور ناموفق بود');
     });
   }
 
@@ -181,7 +168,6 @@ function saveExamDetail() {
   showToast('تنظیمات ذخیره شد', 'fa-circle-check');
 }
 
-/* ===== آپلود تصویر پس‌زمینه آزمون ===== */
 document.addEventListener('DOMContentLoaded', () => {
   const bgInput = document.getElementById('detailBgInput');
   if (bgInput) {
@@ -189,28 +175,27 @@ document.addEventListener('DOMContentLoaded', () => {
       const f = e.target.files[0];
       if (!f) return;
 
-      /* ابتدا آپلود به سرور (اگر ممکن بود) */
+      if (f.size > 5 * 1024 * 1024) {
+        showToast('حجم تصویر نباید بیشتر از ۵ مگابایت باشد', 'fa-triangle-exclamation');
+        return;
+      }
+
       if (typeof uploadImageToServer === 'function') {
         uploadImageToServer(f, 'backgrounds').then(url => {
           if (url) {
             detailBgData = url;
             if (currentExam) {
               currentExam.bg = url;
-              if (typeof updateBgPreviewBox === 'function') {
-                updateBgPreviewBox(url);
-              }
+              if (typeof updateBgPreviewBox === 'function') updateBgPreviewBox(url);
               markDirty();
             }
           } else {
-            /* اگر آپلود به سرور ناموفق بود، به base64 برمی‌گردیم */
             const r = new FileReader();
             r.onload = ev => {
               detailBgData = ev.target.result;
               if (currentExam) {
                 currentExam.bg = detailBgData;
-                if (typeof updateBgPreviewBox === 'function') {
-                  updateBgPreviewBox(detailBgData);
-                }
+                if (typeof updateBgPreviewBox === 'function') updateBgPreviewBox(detailBgData);
                 markDirty();
               }
             };
@@ -218,15 +203,12 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         });
       } else {
-        /* حالت محلی */
         const r = new FileReader();
         r.onload = ev => {
           detailBgData = ev.target.result;
           if (currentExam) {
             currentExam.bg = detailBgData;
-            if (typeof updateBgPreviewBox === 'function') {
-              updateBgPreviewBox(detailBgData);
-            }
+            if (typeof updateBgPreviewBox === 'function') updateBgPreviewBox(detailBgData);
             markDirty();
           }
         };

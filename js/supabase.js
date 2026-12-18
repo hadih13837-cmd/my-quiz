@@ -17,7 +17,6 @@ function initSupabase() {
   return supabaseClient;
 }
 
-/* ===== ورود ناشناس (برای ساخت آزمون) ===== */
 async function ensureAuth() {
   const client = initSupabase();
   if (!client) return null;
@@ -33,17 +32,13 @@ async function ensureAuth() {
   return data.user;
 }
 
-/* ===== ذخیره آزمون در سرور ===== */
 async function saveExamToServer(exam) {
   const client = initSupabase();
   if (!client) return false;
 
   try {
     const user = await ensureAuth();
-    if (!user) {
-      console.warn('کاربر وارد نشده است');
-      return false;
-    }
+    if (!user) return false;
 
     const examRow = {
       public_id: exam.id,
@@ -65,7 +60,6 @@ async function saveExamToServer(exam) {
 
     if (examError) throw examError;
 
-    /* حذف سوالات قبلی و درج جدید */
     await client.from('questions').delete().eq('exam_id', savedExam.id);
 
     const allQuestions = [
@@ -101,7 +95,6 @@ async function saveExamToServer(exam) {
   }
 }
 
-/* ===== دریافت آزمون از سرور ===== */
 async function loadExamFromServer(publicId) {
   const client = initSupabase();
   if (!client) return null;
@@ -165,7 +158,6 @@ async function loadExamFromServer(publicId) {
   }
 }
 
-/* ===== ثبت پاسخ در سرور ===== */
 async function submitResponseToServer(publicId, response) {
   const client = initSupabase();
   if (!client) return false;
@@ -196,16 +188,22 @@ async function submitResponseToServer(publicId, response) {
   }
 }
 
-/* ===== آپلود تصویر به Supabase Storage ===== */
+/* ===== آپلود تصویر به Supabase Storage (با بهینه‌سازی) ===== */
 async function uploadImageToServer(file, folder = 'backgrounds') {
   const client = initSupabase();
   if (!client) return null;
 
   try {
+    const optimizedFile = await optimizeImage(file, 1920, 1080, 0.8);
+
     const fileName = `${folder}/${Date.now()}_${file.name}`;
     const { data, error } = await client.storage
       .from('exam-images')
-      .upload(fileName, file);
+      .upload(fileName, optimizedFile, {
+        cacheControl: '3600',
+        upsert: false,
+        contentType: optimizedFile.type || 'image/jpeg'
+      });
 
     if (error) throw error;
 
@@ -218,4 +216,55 @@ async function uploadImageToServer(file, folder = 'backgrounds') {
     console.error('خطا در آپلود تصویر:', e);
     return null;
   }
+}
+
+/* ===== بهینه‌سازی تصویر با Canvas ===== */
+function optimizeImage(file, maxWidth = 1920, maxHeight = 1080, quality = 0.8) {
+  return new Promise((resolve) => {
+    if (file.size < 200 * 1024) {
+      resolve(file);
+      return;
+    }
+
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+
+      let w = img.width;
+      let h = img.height;
+
+      if (w > maxWidth || h > maxHeight) {
+        const ratio = Math.min(maxWidth / w, maxHeight / h);
+        w = Math.round(w * ratio);
+        h = Math.round(h * ratio);
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+
+      canvas.toBlob((blob) => {
+        if (blob) {
+          const newFile = new File([blob], file.name, {
+            type: 'image/jpeg',
+            lastModified: Date.now()
+          });
+          resolve(newFile);
+        } else {
+          resolve(file);
+        }
+      }, 'image/jpeg', quality);
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(file);
+    };
+
+    img.src = url;
+  });
 }
