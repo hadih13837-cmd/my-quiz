@@ -1,7 +1,7 @@
 /* ============================================================
    ui.js — ناوبری، رابط کاربری، شیت‌ها، مودال‌ها
    شامل: navigateMain، آپدیت indicator، renderFormsList،
-   بستن شیت‌ها، ریسپانسیو
+   بستن شیت‌ها، ریسپانسیو، ذخیره تنظیمات با اتصال به سرور
    ============================================================ */
 
 /* ===== آپدیت نشانگر نوار کناری ===== */
@@ -27,33 +27,27 @@ function navigateMain(page, push = true) {
   const valid = ['profile', 'forms', 'exams', 'campaigns', 'examDetail'];
   if (!valid.includes(page)) page = 'exams';
 
-  /* فعال کردن صفحه */
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   const el = document.getElementById('page-' + page);
   if (el) el.classList.add('active');
 
   currentMain = page;
 
-  /* مخفی/نمایش نوارها */
   const mainDock = document.getElementById('mainDock');
   const examDock = document.getElementById('examDock');
   if (mainDock) mainDock.classList.toggle('hidden', page === 'examDetail');
   if (examDock) examDock.classList.toggle('hidden', page !== 'examDetail');
 
-  /* فعال کردن دکمه نوار اصلی */
   document.querySelectorAll('#mainDock .dock-btn').forEach(b => {
     b.classList.toggle('active', b.dataset.main === page);
   });
 
-  /* رندر صفحه مربوطه */
   if (page === 'exams' && typeof renderExamsList === 'function') renderExamsList();
   if (page === 'forms') renderFormsList();
   if (page === 'examDetail' && typeof renderExamDetail === 'function') renderExamDetail();
 
-  /* تاریخچه */
   if (push) history.pushState({ page }, '', '#' + page);
 
-  /* آپدیت نشانگر و اسکرول */
   setTimeout(() => {
     updateIndicator('mainDock', 'mainIndicator');
     updateIndicator('examDock', 'examIndicator');
@@ -62,7 +56,6 @@ function navigateMain(page, push = true) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-/* ===== مدیریت دکمه بازگشت مرورگر ===== */
 window.addEventListener('popstate', e => {
   if (isStudentView) {
     if (typeof closeStudentView === 'function') closeStudentView(false);
@@ -71,7 +64,6 @@ window.addEventListener('popstate', e => {
   navigateMain(e.state?.page || 'exams', false);
 });
 
-/* ===== ریسپانسیو ===== */
 window.addEventListener('resize', () => {
   updateIndicator('mainDock', 'mainIndicator');
   updateIndicator('examDock', 'examIndicator');
@@ -113,7 +105,7 @@ function closeResultModal() {
   if (el) el.classList.remove('active');
 }
 
-/* ===== ذخیره اطلاعات کاربر ===== */
+/* ===== ذخیره اطلاعات آزمون (با اتصال به سرور) ===== */
 function saveExamDetail() {
   if (!currentExam) return;
 
@@ -170,7 +162,20 @@ function saveExamDetail() {
 
   currentExam.updatedAt = new Date().toLocaleDateString('fa-IR');
 
+  /* ۱. ذخیره در localStorage */
   saveData();
+
+  /* ۲. ذخیره در سرور Supabase */
+  if (typeof saveExamToServer === 'function') {
+    saveExamToServer(currentExam).then(ok => {
+      if (ok) {
+        console.log('✅ آزمون در سرور ذخیره شد');
+      } else {
+        console.warn('⚠️ ذخیره در سرور ناموفق بود (فقط محلی ذخیره شد)');
+      }
+    });
+  }
+
   if (typeof renderExamDetail === 'function') renderExamDetail();
   clearDirty();
   showToast('تنظیمات ذخیره شد', 'fa-circle-check');
@@ -184,18 +189,49 @@ document.addEventListener('DOMContentLoaded', () => {
       const f = e.target.files[0];
       if (!f) return;
 
-      const r = new FileReader();
-      r.onload = ev => {
-        detailBgData = ev.target.result;
-        if (currentExam) {
-          currentExam.bg = detailBgData;
-          if (typeof updateBgPreviewBox === 'function') {
-            updateBgPreviewBox(detailBgData);
+      /* ابتدا آپلود به سرور (اگر ممکن بود) */
+      if (typeof uploadImageToServer === 'function') {
+        uploadImageToServer(f, 'backgrounds').then(url => {
+          if (url) {
+            detailBgData = url;
+            if (currentExam) {
+              currentExam.bg = url;
+              if (typeof updateBgPreviewBox === 'function') {
+                updateBgPreviewBox(url);
+              }
+              markDirty();
+            }
+          } else {
+            /* اگر آپلود به سرور ناموفق بود، به base64 برمی‌گردیم */
+            const r = new FileReader();
+            r.onload = ev => {
+              detailBgData = ev.target.result;
+              if (currentExam) {
+                currentExam.bg = detailBgData;
+                if (typeof updateBgPreviewBox === 'function') {
+                  updateBgPreviewBox(detailBgData);
+                }
+                markDirty();
+              }
+            };
+            r.readAsDataURL(f);
           }
-          markDirty();
-        }
-      };
-      r.readAsDataURL(f);
+        });
+      } else {
+        /* حالت محلی */
+        const r = new FileReader();
+        r.onload = ev => {
+          detailBgData = ev.target.result;
+          if (currentExam) {
+            currentExam.bg = detailBgData;
+            if (typeof updateBgPreviewBox === 'function') {
+              updateBgPreviewBox(detailBgData);
+            }
+            markDirty();
+          }
+        };
+        r.readAsDataURL(f);
+      }
     });
   }
 

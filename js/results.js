@@ -1,16 +1,65 @@
 /* ============================================================
    results.js — نتایج، پاسخ‌دهندگان، خروجی CSV
-   شامل: رندر نتایج آزمون، لیست پاسخ‌دهندگان، جزئیات پاسخ،
-   خروجی CSV با BOM
+   با اتصال به سرور Supabase (خواندن پاسخ‌ها از سرور)
    ============================================================ */
 
 /* ===== رندر نتایج آزمون ===== */
-function renderExamResults() {
+async function renderExamResults() {
   const exam = currentExam;
   if (!exam) return;
 
-  const resps = exam.responses || [];
+  /* ابتدا از localStorage نمایش بده (سریع) */
+  renderResultsUI(exam, exam.responses || []);
 
+  /* سپس از سرور بخوان و به‌روزرسانی کن */
+  if (typeof initSupabase === 'function') {
+    try {
+      const client = initSupabase();
+      if (!client) return;
+
+      /* پیدا کردن شناسه دیتابیس آزمون */
+      const { data: examRow } = await client
+        .from('exams')
+        .select('id')
+        .eq('public_id', exam.id)
+        .single();
+
+      if (!examRow) return;
+
+      /* خواندن پاسخ‌ها از سرور */
+      const { data: responses, error } = await client
+        .from('exam_responses')
+        .select('*')
+        .eq('exam_id', examRow.id)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      /* تبدیل به فرمت مورد انتظار برنامه */
+      const serverResponses = (responses || []).map(r => ({
+        id: 'srv_' + r.id,
+        studentName: r.student_name || 'ناشناس',
+        date: r.created_at ? new Date(r.created_at).toLocaleString('fa-IR') : '',
+        autoCorrect: r.auto_correct || 0,
+        autoTotal: r.auto_total || 0,
+        pct: r.percentage || 0,
+        answers: r.answers || [],
+        fromServer: true
+      }));
+
+      /* ادغام با پاسخ‌های محلی (بدون تکرار) */
+      const localResponses = (exam.responses || []).filter(r => !r.fromServer);
+      const merged = [...serverResponses, ...localResponses];
+
+      renderResultsUI(exam, merged);
+    } catch (e) {
+      console.warn('خطا در خواندن نتایج از سرور:', e);
+    }
+  }
+}
+
+/* ===== رندر UI نتایج ===== */
+function renderResultsUI(exam, resps) {
   const avg = resps.length
     ? Math.round(resps.reduce((s, r) => s + (r.pct || 0), 0) / resps.length)
     : 0;
@@ -49,7 +98,7 @@ function renderExamResults() {
     return;
   }
 
-  list.innerHTML = resps.slice().reverse().map(r => `
+  list.innerHTML = resps.map(r => `
     <div class="list-card" onclick="showResultDetail('${exam.id}','${r.id}')">
       <div class="lc-right">
         <div class="lc-title">${escapeHtml(r.studentName || 'ناشناس')}</div>
@@ -66,11 +115,44 @@ function renderExamResults() {
 }
 
 /* ===== نمایش جزئیات یک پاسخ‌دهنده ===== */
-function showResultDetail(examId, respId) {
+async function showResultDetail(examId, respId) {
   const exam = appData.exams.find(e => e.id === examId);
   if (!exam) return;
 
-  const resp = (exam.responses || []).find(r => r.id === respId);
+  let resp = null;
+
+  /* ۱. جستجو در localStorage */
+  resp = (exam.responses || []).find(r => r.id === respId);
+
+  /* ۲. اگر پیدا نشد و از سرور است، از Supabase بخوان */
+  if (!resp && respId.startsWith('srv_') && typeof initSupabase === 'function') {
+    try {
+      const client = initSupabase();
+      if (client) {
+        const serverId = respId.replace('srv_', '');
+        const { data } = await client
+          .from('exam_responses')
+          .select('*')
+          .eq('id', serverId)
+          .single();
+
+        if (data) {
+          resp = {
+            id: 'srv_' + data.id,
+            studentName: data.student_name || 'ناشناس',
+            date: data.created_at ? new Date(data.created_at).toLocaleString('fa-IR') : '',
+            autoCorrect: data.auto_correct || 0,
+            autoTotal: data.auto_total || 0,
+            pct: data.percentage || 0,
+            answers: data.answers || []
+          };
+        }
+      }
+    } catch (e) {
+      console.warn('خطا در خواندن جزئیات از سرور:', e);
+    }
+  }
+
   if (!resp) return;
 
   const body = document.getElementById('resultModalBody');
@@ -140,17 +222,53 @@ function showResultDetail(examId, respId) {
   if (modal) modal.classList.add('active');
 }
 
-/* ===== خروجی CSV ===== */
-function exportReport(exam) {
+/* ===== خروجی CSV (با خواندن از سرور) ===== */
+async function exportReport(exam) {
   if (!exam) return;
 
-  const rows = (exam.responses || []).map(r => {
+  let resps = exam.responses || [];
+
+  /* تلاش برای خواندن از سرور */
+  if (typeof initSupabase === 'function') {
+    try {
+      const client = initSupabase();
+      if (client) {
+        const { data: examRow } = await client
+          .from('exams')
+          .select('id')
+          .eq('public_id', exam.id)
+          .single();
+
+        if (examRow) {
+          const { data: serverResps } = await client
+            .from('exam_responses')
+            .select('*')
+            .eq('exam_id', examRow.id)
+            .order('created_at', { ascending: false });
+
+          if (serverResps && serverResps.length > 0) {
+            const serverList = serverResps.map(r => ({
+              studentName: r.student_name || 'ناشناس',
+              pct: r.percentage || 0,
+              date: r.created_at ? new Date(r.created_at).toLocaleString('fa-IR') : ''
+            }));
+
+            const localList = resps.filter(r => !r.fromServer);
+            resps = [...serverList, ...localList];
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('خطا در خواندن از سرور برای گزارش:', e);
+    }
+  }
+
+  const rows = resps.map(r => {
     const name = (r.studentName || '').replace(/"/g, '""');
     const date = (r.date || '').replace(/"/g, '""');
     return `"${name}",${r.pct || 0}%,"${date}"`;
   }).join('\n');
 
-  /* BOM برای نمایش صحیح فارسی در Excel */
   const blob = new Blob(
     ['\uFEFFنام,درصد,تاریخ\n' + rows],
     { type: 'text/csv;charset=utf-8' }

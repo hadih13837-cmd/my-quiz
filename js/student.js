@@ -1,6 +1,6 @@
 /* ============================================================
    student.js — منطق کامل صفحه مستقل آزمون
-   این فایل فقط در pages/exam.html بارگذاری می‌شود.
+   با اتصال به سرور Supabase (خواندن آزمون + ثبت پاسخ)
    ============================================================ */
 
 /* ===== متغیرهای محلی ===== */
@@ -15,7 +15,7 @@ let studentTimerInterval = null;
 let studentTimeLeft = 0;
 
 /* ===== شروع صفحه آزمون ===== */
-function initStudentExam() {
+async function initStudentExam() {
   loadData();
 
   if (!appData.exams) appData.exams = [];
@@ -29,10 +29,12 @@ function initStudentExam() {
     return;
   }
 
-  /* ۱. جستجو در localStorage */
-  let exam = appData.exams.find(e => e.id === examId);
+  let exam = null;
 
-  /* ۲. اگر پیدا نشد، جستجو در sessionStorage (برای پیش‌نمایش در تب جدید) */
+  /* ۱. جستجو در localStorage */
+  exam = appData.exams.find(e => e.id === examId);
+
+  /* ۲. اگر پیدا نشد، جستجو در sessionStorage (برای پیش‌نمایش) */
   if (!exam) {
     try {
       const previewData = sessionStorage.getItem('nazrato_preview_exam_' + examId);
@@ -45,22 +47,30 @@ function initStudentExam() {
     }
   }
 
+  /* ۳. اگر باز هم پیدا نشد، از سرور Supabase بخوان */
+  if (!exam && typeof loadExamFromServer === 'function') {
+    try {
+      exam = await loadExamFromServer(examId);
+      if (exam) appData.exams.push(exam);
+    } catch (e) {
+      console.warn('خطا در خواندن از سرور:', e);
+    }
+  }
+
   if (!exam) {
     renderStudentError(
       'آزمون یافت نشد',
-      'آزمون مورد نظر در این دستگاه ذخیره نشده است. لطفاً از پنل مدیریت روی «پیش‌نمایش» کلیک کنید.'
+      'آزمون مورد نظر پیدا نشد. لطفاً از پنل مدیریت روی «پیش‌نمایش» کلیک کنید یا لینک آزمون را دوباره بررسی کنید.'
     );
     return;
   }
 
-  /* ۳. اگر تصویر پس‌زمینه در exam نبود، از sessionStorage بخوان */
+  /* اگر تصویر پس‌زمینه در exam نبود، از sessionStorage بخوان */
   if (!exam.bg) {
     try {
       const bg = sessionStorage.getItem('nazrato_preview_bg_' + examId);
       if (bg) exam.bg = bg;
-    } catch (e) {
-      console.warn('خطا در خواندن تصویر پس‌زمینه:', e);
-    }
+    } catch (e) {}
   }
 
   studentIsPreviewMode = isPrev;
@@ -590,10 +600,10 @@ function studentUpdateTimerDisplay() {
 }
 
 /* ============================================================
-   ثبت نهایی آزمون
+   ثبت نهایی آزمون (با ذخیره در سرور)
    ============================================================ */
 
-function studentSubmitExam() {
+async function studentSubmitExam() {
   if (studentTimerInterval) {
     clearInterval(studentTimerInterval);
     studentTimerInterval = null;
@@ -756,12 +766,22 @@ function studentSubmitExam() {
     answers
   };
 
-  /* ذخیره در localStorage */
+  /* ۱. ذخیره در localStorage */
   const stored = appData.exams.find(e => e.id === exam.id);
   if (stored) {
     stored.responses = stored.responses || [];
     stored.responses.push(resp);
     saveData();
+  }
+
+  /* ۲. ذخیره در سرور Supabase */
+  let serverSaved = false;
+  if (typeof submitResponseToServer === 'function') {
+    try {
+      serverSaved = await submitResponseToServer(exam.id, resp);
+    } catch (e) {
+      console.warn('خطا در ثبت پاسخ در سرور:', e);
+    }
   }
 
   /* نمایش پیام موفقیت */
@@ -777,6 +797,11 @@ function studentSubmitExam() {
             نتیجه شما: ${toPersian(pct)}٪
           </p>
         ` : ''}
+        ${serverSaved ? '' : `
+          <p style="font-size:.75rem;color:#fbbf24;margin-top:8px">
+            (پاسخ به صورت محلی ذخیره شد)
+          </p>
+        `}
       </div>
     `;
   }
@@ -794,7 +819,6 @@ function closeStudentPage() {
     return;
   }
 
-  /* اگر مستقیماً باز شده، به صفحه اصلی برگرد */
   const base = window.location.href.split('?')[0].split('#')[0];
   const parent = base.replace(/pages\/exam\.html$/, 'index.html');
   window.location.href = parent;

@@ -1,18 +1,16 @@
 /* ============================================================
    questions.js — مدیریت سوالات آزمون
    شامل: رندر سوالات، افزودن، ویرایش، حذف، کپی،
-   درگ‌اند‌دراپ، فرم سوال، گزینه‌ها، تصویر سوال،
-   رندر جزئیات آزمون (questions tab)
+   درگ‌اند‌دراپ، فرم سوال، گزینه‌ها، تصویر سوال (با سرور)
    ============================================================ */
 
-/* ===== رندر کلی جزئیات آزمون (تب سوال‌ها) ===== */
+/* ===== رندر کلی جزئیات آزمون ===== */
 function renderExamDetail() {
   if (!currentExam) return;
 
   const titleEl = document.getElementById('detailTitle');
   if (titleEl) titleEl.textContent = currentExam.title || 'آزمون';
 
-  /* دکمه انتشار */
   const pBtn = document.getElementById('publishBtn');
   if (pBtn) {
     if (currentExam.published) {
@@ -88,7 +86,7 @@ function renderExamDetail() {
   }
 }
 
-/* ===== رندر بخش سوالات (pre یا main) ===== */
+/* ===== رندر بخش سوالات ===== */
 function renderQuestionSection(section, arr, containerId) {
   const c = document.getElementById(containerId);
   if (!c) return;
@@ -151,7 +149,6 @@ function renderQuestionSection(section, arr, containerId) {
     `;
   }).join('');
 
-  /* فعال‌سازی درگ‌اند‌دراپ */
   c.querySelectorAll('.q-item').forEach(item => {
     item.addEventListener('dragstart', e => {
       draggedItem = item;
@@ -235,10 +232,7 @@ function editQuestion(section, idx) {
   openQuestionForm(section, q.type, idx);
 }
 
-/* ============================================================
-   شیت انتخاب نوع سوال
-   ============================================================ */
-
+/* ===== شیت انتخاب نوع سوال ===== */
 function openTypeSheet(section) {
   editingQuestion = { section, index: null, type: null };
 
@@ -294,7 +288,6 @@ function openQuestionForm(section, typeKey, editIdx) {
   const arr = section === 'pre' ? preQuestions : mainQuestions;
   const ex = editIdx !== null ? arr[editIdx] : null;
 
-  /* عنوان سوال */
   const qText = document.getElementById('qTextInput');
   if (qText) qText.value = ex?.text || '';
 
@@ -303,11 +296,9 @@ function openQuestionForm(section, typeKey, editIdx) {
     qCounter.textContent = toPersian((ex?.text || '').length) + '/۲۰۰۰';
   }
 
-  /* اجباری */
   const qReq = document.getElementById('qRequiredInput');
   if (qReq) qReq.checked = !!ex?.required;
 
-  /* نمره‌دهی: در سوالات pre مخفی */
   const scoreWrap = document.getElementById('qScoreFieldsWrap');
   const scoreHint = document.getElementById('qScoreHint');
 
@@ -325,7 +316,6 @@ function openQuestionForm(section, typeKey, editIdx) {
     if (ns) ns.value = toPersian(ex?.negScore ?? 0);
   }
 
-  /* تصادفی بودن گزینه‌ها */
   const randWrap = document.getElementById('qRandomizeWrap');
   const randInput = document.getElementById('qRandomizeInput');
 
@@ -336,7 +326,6 @@ function openQuestionForm(section, typeKey, editIdx) {
   }
   if (randInput) randInput.checked = !!ex?.randomizeOptions;
 
-  /* فیلدهای ویژه (محدوده عددی) */
   const spec = document.getElementById('qTypeSpecificFields');
   if (spec) {
     if (ti.group === 'range') {
@@ -355,7 +344,6 @@ function openQuestionForm(section, typeKey, editIdx) {
     }
   }
 
-  /* گزینه‌ها */
   const optSec = document.getElementById('qOptionsSection');
   if (ti.group === 'choice') {
     if (optSec) optSec.classList.remove('hidden');
@@ -382,16 +370,14 @@ function openQuestionForm(section, typeKey, editIdx) {
     if (optSec) optSec.classList.add('hidden');
   }
 
-  /* تصویر سوال */
   currentQuestionImageData = ex?.image || '';
   renderQuestionImageUI();
 
-  /* نمایش شیت */
   const sheet = document.getElementById('questionFormSheet');
   if (sheet) sheet.classList.add('active');
 }
 
-/* ===== رندر بخش تصویر سوال در فرم ===== */
+/* ===== رندر بخش تصویر سوال ===== */
 function renderQuestionImageUI() {
   const upArea = document.getElementById('qImgUploadArea');
   const prevArea = document.getElementById('qImgPreviewArea');
@@ -473,7 +459,6 @@ function saveQuestionForm() {
     image: currentQuestionImageData || ''
   };
 
-  /* نمره‌دهی فقط برای سوالات اصلی */
   if (editingQuestion.section !== 'pre') {
     const ps = document.getElementById('qPosScoreInput');
     const ns = document.getElementById('qNegScoreInput');
@@ -481,7 +466,6 @@ function saveQuestionForm() {
     q.negScore = parseFloat(faNumToEn(ns?.value)) || 0;
   }
 
-  /* گزینه‌ها */
   if (ti.group === 'choice') {
     q.randomizeOptions = document.getElementById('qRandomizeInput')?.checked || false;
 
@@ -500,7 +484,6 @@ function saveQuestionForm() {
     q.options = opts;
   }
 
-  /* محدوده عددی */
   if (ti.group === 'range') {
     const mn = document.getElementById('qMinInput');
     const mx = document.getElementById('qMaxInput');
@@ -508,7 +491,6 @@ function saveQuestionForm() {
     q.max = parseInt(faNumToEn(mx?.value)) || 5;
   }
 
-  /* ذخیره در آرایه */
   const arr = editingQuestion.section === 'pre' ? preQuestions : mainQuestions;
   if (editingQuestion.index !== null) {
     arr[editingQuestion.index] = q;
@@ -524,9 +506,16 @@ function saveQuestionForm() {
   closeSheet('typeSheet');
   renderExamDetail();
   showToast('سوال ایجاد شد', 'fa-circle-check');
+
+  /* ذخیره در سرور بعد از افزودن سوال */
+  if (typeof saveExamToServer === 'function' && currentExam) {
+    saveExamToServer(currentExam).then(ok => {
+      if (ok) console.log('✅ سوالات در سرور ذخیره شد');
+    });
+  }
 }
 
-/* ===== آپلود تصویر سوال ===== */
+/* ===== آپلود تصویر سوال (با آپلود در سرور) ===== */
 document.addEventListener('DOMContentLoaded', () => {
   const qImgInput = document.getElementById('qImageInput');
   if (qImgInput) {
@@ -539,16 +528,33 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      const r = new FileReader();
-      r.onload = ev => {
-        currentQuestionImageData = ev.target.result;
-        renderQuestionImageUI();
-      };
-      r.readAsDataURL(f);
+      /* ابتدا آپلود به سرور */
+      if (typeof uploadImageToServer === 'function') {
+        uploadImageToServer(f, 'questions').then(url => {
+          if (url) {
+            currentQuestionImageData = url;
+            renderQuestionImageUI();
+          } else {
+            /* اگر آپلود به سرور ناموفق بود، به base64 برمی‌گردیم */
+            const r = new FileReader();
+            r.onload = ev => {
+              currentQuestionImageData = ev.target.result;
+              renderQuestionImageUI();
+            };
+            r.readAsDataURL(f);
+          }
+        });
+      } else {
+        const r = new FileReader();
+        r.onload = ev => {
+          currentQuestionImageData = ev.target.result;
+          renderQuestionImageUI();
+        };
+        r.readAsDataURL(f);
+      }
     });
   }
 
-  /* شمارنده عنوان سوال */
   const qTextInput = document.getElementById('qTextInput');
   if (qTextInput) {
     qTextInput.addEventListener('input', function (e) {
