@@ -146,6 +146,10 @@ function saveData() {
   } catch (e) {
     console.warn('خطا در ذخیره داده‌ها:', e);
   }
+  // ذخیره محلی همچنان حفظ می‌شود؛ در صورت ورود مدیر، تغییرات به Supabase نیز می‌روند.
+  if (window.NazratoCloud && !window.NazratoCloud.localMode) {
+    window.NazratoCloud.syncAll(appData.exams || []).catch(e => console.error('خطای همگام‌سازی:', e));
+  }
 }
 
 /* ===== توست ===== */
