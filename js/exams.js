@@ -79,11 +79,6 @@ function switchExamTab(tab) {
   });
 
   if (typeof renderExamDetail === 'function') renderExamDetail();
-  if (tab === 'results' && currentExam && window.NazratoCloud && !window.NazratoCloud.localMode) {
-    window.NazratoCloud.refreshResponses(currentExam)
-      .then(() => { if (typeof renderExamResults === 'function') renderExamResults(); })
-      .catch(error => console.warn('به‌روزرسانی پاسخ‌ها ناموفق بود:', error));
-  }
 
   setTimeout(() => updateIndicator('examDock', 'examIndicator'), 60);
 }
@@ -91,7 +86,7 @@ function switchExamTab(tab) {
 /* ============================================================
    عملیات‌های آزمون
    ============================================================ */
-async function detailAction(action) {
+function detailAction(action) {
   if (!currentExam) return;
 
   /* --- پیش‌نمایش در صفحه مستقل --- */
@@ -110,26 +105,16 @@ async function detailAction(action) {
     const baseDir = base.substring(0, base.lastIndexOf('/') + 1);
     const url = `${baseDir}pages/exam.html?exam=${encodeURIComponent(currentExam.id)}&preview=true`;
 
-    // پنجره را پیش از درخواست شبکه باز می‌کنیم تا مسدودکننده popup مانع نشود.
-    const w = window.open('about:blank', '_blank');
+    const w = window.open(url, '_blank');
     if (!w) {
       showToast('مرورگر پنجره جدید را مسدود کرد. لطفاً اجازه بدهید.', 'fa-triangle-exclamation');
-      return;
+    } else {
+      showToast('صفحه پیش‌نمایش در تب جدید باز شد', 'fa-up-right-from-square');
     }
-    if (window.NazratoCloud && !window.NazratoCloud.localMode) {
-      const saved = await window.NazratoCloud.saveExam(currentExam);
-      if (saved?.error) { w.close(); showToast('ذخیره آنلاین پیش‌نمایش ناموفق بود', 'fa-triangle-exclamation'); return; }
-    }
-    w.location.href = url;
-    showToast('صفحه پیش‌نمایش در تب جدید باز شد', 'fa-up-right-from-square');
   }
 
   /* --- دریافت لینک آزمون --- */
   else if (action === 'link') {
-    if (!currentExam.published) {
-      showToast('ابتدا آزمون را منتشر کنید.', 'fa-triangle-exclamation');
-      return;
-    }
     const base = window.location.href.split('?')[0].split('#')[0];
     const baseDir = base.substring(0, base.lastIndexOf('/') + 1);
     const url = `${baseDir}pages/exam.html?exam=${encodeURIComponent(currentExam.id)}`;
@@ -148,11 +133,7 @@ async function detailAction(action) {
       'warn',
       'حذف آزمون',
       'آیا از حذف این آزمون مطمئن هستید؟ این عمل قابل بازگشت نیست.',
-      async () => {
-        if (window.NazratoCloud && !window.NazratoCloud.localMode) {
-          const deletion = await window.NazratoCloud.deleteExam(currentExam.id);
-          if (deletion?.error) { showToast('حذف آنلاین آزمون ناموفق بود', 'fa-triangle-exclamation'); return; }
-        }
+      () => {
         appData.exams = appData.exams.filter(e => e.id !== currentExam.id);
         saveData();
         currentExam = null;
@@ -169,20 +150,12 @@ async function detailAction(action) {
       currentExam.published = false;
       currentExam.status = 'editing';
       saveData();
-      if (window.NazratoCloud && !window.NazratoCloud.localMode) {
-        const result = await window.NazratoCloud.saveExam(currentExam);
-        if (result?.error) { showToast('ذخیره وضعیت انتشار ناموفق بود', 'fa-triangle-exclamation'); return; }
-      }
       if (typeof renderExamDetail === 'function') renderExamDetail();
       showToast('انتشار لغو شد', 'fa-ban');
     } else {
       currentExam.published = true;
       currentExam.status = 'published';
       saveData();
-      if (window.NazratoCloud && !window.NazratoCloud.localMode) {
-        const result = await window.NazratoCloud.saveExam(currentExam);
-        if (result?.error) { currentExam.published = false; currentExam.status = 'editing'; saveData(); showToast('انتشار آنلاین ناموفق بود', 'fa-triangle-exclamation'); return; }
-      }
       if (typeof renderExamDetail === 'function') renderExamDetail();
       showToast('آزمون منتشر شد', 'fa-upload');
     }

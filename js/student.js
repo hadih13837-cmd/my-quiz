@@ -15,7 +15,7 @@ let studentTimerInterval = null;
 let studentTimeLeft = 0;
 
 /* ===== شروع صفحه آزمون ===== */
-async function initStudentExam() {
+function initStudentExam() {
   loadData();
 
   if (!appData.exams) appData.exams = [];
@@ -29,23 +29,19 @@ async function initStudentExam() {
     return;
   }
 
-  /* بازیابی از فضای ابری؛ در حالت محلی، سازگاری قبلی حفظ می‌شود. */
-  let exam = null;
-  if (window.NazratoCloud?.configured) {
+  /* ۱. جستجو در localStorage */
+  let exam = appData.exams.find(e => e.id === examId);
+
+  /* ۲. اگر پیدا نشد، جستجو در sessionStorage (برای پیش‌نمایش در تب جدید) */
+  if (!exam) {
     try {
-      exam = await window.NazratoCloud.getExam(examId, isPrev);
-    } catch (cloudError) {
-      console.error('بازیابی آزمون از Supabase:', cloudError);
-      renderStudentError('آزمون در دسترس نیست', cloudError.message || 'دریافت آزمون از سرور ناموفق بود.');
-      return;
-    }
-  } else {
-    exam = appData.exams.find(e => e.id === examId);
-    if (!exam) {
-      try {
-        const previewData = sessionStorage.getItem('nazrato_preview_exam_' + examId);
-        if (previewData) exam = JSON.parse(previewData);
-      } catch (e) { console.warn('خطا در خواندن پیش‌نمایش:', e); }
+      const previewData = sessionStorage.getItem('nazrato_preview_exam_' + examId);
+      if (previewData) {
+        exam = JSON.parse(previewData);
+        appData.exams.push(exam);
+      }
+    } catch (e) {
+      console.warn('خطا در خواندن sessionStorage:', e);
     }
   }
 
@@ -587,61 +583,192 @@ function studentUpdateTimerDisplay() {
    ثبت نهایی آزمون
    ============================================================ */
 
-async function studentSubmitExam() {
-  if (studentTimerInterval) { clearInterval(studentTimerInterval); studentTimerInterval = null; }
+function studentSubmitExam() {
+  if (studentTimerInterval) {
+    clearInterval(studentTimerInterval);
+    studentTimerInterval = null;
+  }
+
   const exam = studentCurrentExam;
   if (!exam) return;
+
   const qs = studentMainQuestions;
+
+  /* اعتبارسنجی اجباری */
   for (let i = 0; i < qs.length; i++) {
     if (qs[i].required) {
       const v = studentSelectedAnswers[i];
       const empty = v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
       if (empty) {
-        studentStage = 'main'; studentCurrentQIndex = i; renderStudentStage();
+        studentStage = 'main';
+        studentCurrentQIndex = i;
+        renderStudentStage();
         showGraphicModal('warn', 'پاسخ اجباری', `لطفاً به سوال شماره ${toPersian(i + 1)} پاسخ دهید.`);
         return;
       }
     }
   }
+
+  /* حالت پیش‌نمایش */
   if (studentIsPreviewMode) {
     const inner = document.getElementById('studentInner');
-    if (inner) inner.innerHTML = `<div class="success-card"><div class="s-icon" style="background:#64748b"><i class="fa-solid fa-magnifying-glass"></i></div><h3>پیش‌نمایش پایان یافت</h3><p>در حالت پیش‌نمایش هیچ پاسخی ثبت نشد.</p><button class="exam-start-btn" onclick="closeStudentPage()">بستن صفحه</button></div>`;
+    if (inner) {
+      inner.innerHTML = `
+        <div class="success-card">
+          <div class="s-icon" style="background:#64748b">
+            <i class="fa-solid fa-magnifying-glass"></i>
+          </div>
+          <h3>پیش‌نمایش پایان یافت</h3>
+          <p>در حالت پیش‌نمایش هیچ پاسخی ثبت نشد.</p>
+          <button class="exam-start-btn" onclick="closeStudentPage()">بستن صفحه</button>
+        </div>
+      `;
+    }
     return;
   }
 
+  /* نام شرکت‌کننده */
   let studentName = 'ناشناس';
   if (exam.settings?.showName !== false && studentPreQuestions.length > 0) {
     const firstPre = studentSelectedAnswers[0];
-    if (typeof firstPre === 'string' && firstPre.trim()) studentName = firstPre.trim();
-    else {
+    if (typeof firstPre === 'string' && firstPre.trim()) {
+      studentName = firstPre.trim();
+    } else {
       const nameQIdx = studentPreQuestions.findIndex(q => (q.text || '').includes('نام'));
-      if (nameQIdx > -1 && studentSelectedAnswers[nameQIdx]) studentName = String(studentSelectedAnswers[nameQIdx]).trim();
+      if (nameQIdx > -1 && studentSelectedAnswers[nameQIdx]) {
+        studentName = String(studentSelectedAnswers[nameQIdx]).trim();
+      }
     }
   }
 
-  const answerArray = qs.map((_, idx) => {
-    const value = studentSelectedAnswers[idx];
-    return value === undefined ? null : value;
-  });
-  const inner = document.getElementById('studentInner');
-  if (inner) inner.innerHTML = `<div class="success-card"><div class="s-icon"><i class="fa-solid fa-cloud-arrow-up"></i></div><h3>در حال ثبت پاسخ‌ها…</h3><p>لطفاً این صفحه را نبندید.</p></div>`;
-  try {
-    let resp;
-    if (window.NazratoCloud?.configured) {
-      resp = await window.NazratoCloud.submitResponse(exam.id, studentName, answerArray);
-    } else {
-      throw new Error('ثبت پاسخ آنلاین نیازمند تنظیم Supabase است.');
+  /* محاسبه نمره */
+  let totalMaxScore = 0;
+  let totalUserScore = 0;
+  let autoCorrect = 0;
+  let autoTotal = 0;
+  let manualCount = 0;
+
+  const answers = qs.map((q, idx) => {
+    const ua = studentSelectedAnswers[idx];
+    const pos = parseFloat(q.posScore ?? 1) || 0;
+    const neg = parseFloat(q.negScore ?? 0) || 0;
+
+    if (q.type === 'multiple' && Array.isArray(ua)) {
+      const opts = q.options || [];
+      const maxSc = pos;
+      const userSc = ua.reduce((s, oi) => {
+        const oScore = parseFloat(opts[oi]?.score) || 0;
+        return s + (oScore > 0 ? oScore : (oScore < 0 ? oScore : -neg));
+      }, 0);
+
+      totalMaxScore += maxSc;
+      totalUserScore += userSc;
+      autoTotal++;
+
+      const isC = userSc > 0 && Math.abs(userSc - maxSc) < 0.001;
+      if (isC) autoCorrect++;
+
+      return {
+        type: q.type,
+        text: q.text,
+        userAnswer: ua.map(i => opts[i]?.text || '').join('، ') || '—',
+        correctAnswer: opts.filter(o => (o.score || 0) > 0).map(o => o.text).join('، ') || '—',
+        isCorrect: isC,
+        auto: true,
+        score: userSc,
+        maxScore: maxSc
+      };
     }
-    if (inner) inner.innerHTML = `
+
+    if (['single', 'multiple', 'dropdown', 'province', 'rank'].includes(q.type)) {
+      const opts = q.options || [];
+      const ui = typeof ua === 'number' ? ua : -1;
+      const opt = opts[ui];
+
+      let sc = 0;
+      if (opt) {
+        const os = parseFloat(opt.score) || 0;
+        if (os > 0) sc = os;
+        else if (os < 0) sc = os;
+        else if (ui >= 0) sc = -neg;
+      }
+
+      const maxSc = pos || 1;
+      totalMaxScore += maxSc;
+      totalUserScore += sc;
+      autoTotal++;
+
+      const isC = sc > 0 && sc >= maxSc - 0.001;
+      if (isC) autoCorrect++;
+
+      return {
+        type: q.type,
+        text: q.text,
+        userAnswer: opt?.text || '—',
+        correctAnswer: opts.filter(o => (o.score || 0) > 0).map(o => o.text).join('، ') || '—',
+        isCorrect: isC,
+        auto: true,
+        score: sc,
+        maxScore: maxSc
+      };
+    } else {
+      manualCount++;
+      return {
+        type: q.type,
+        text: q.text,
+        userAnswer: ua ?? '—',
+        correctAnswer: q.correctText || '—',
+        isCorrect: null,
+        auto: false,
+        score: pos,
+        maxScore: pos
+      };
+    }
+  });
+
+  let pct = 0;
+  if (totalMaxScore > 0) {
+    pct = Math.max(0, Math.min(100, Math.round(totalUserScore / totalMaxScore * 100)));
+  } else if (autoTotal > 0) {
+    pct = Math.round(autoCorrect / autoTotal * 100);
+  }
+
+  const resp = {
+    id: 'r_' + Date.now(),
+    studentName,
+    date: new Date().toLocaleString('fa-IR'),
+    autoCorrect,
+    autoTotal,
+    manualCount,
+    pct,
+    totalScore: totalUserScore,
+    totalMaxScore,
+    answers
+  };
+
+  /* ذخیره در localStorage */
+  const stored = appData.exams.find(e => e.id === exam.id);
+  if (stored) {
+    stored.responses = stored.responses || [];
+    stored.responses.push(resp);
+    saveData();
+  }
+
+  /* نمایش پیام موفقیت */
+  const inner = document.getElementById('studentInner');
+  if (inner) {
+    inner.innerHTML = `
       <div class="success-card">
         <div class="s-icon"><i class="fa-solid fa-check"></i></div>
         <h3>پاسخ‌های شما ثبت شد</h3>
-        <p>پاسخ‌های شما با موفقیت در سامانه ثبت شد. از اینکه در این آزمون شرکت کردید سپاسگزاریم.</p>
-        ${exam.settings?.showScore !== false ? `<p style="font-weight:800;color:#fff;font-size:1rem">نتیجه شما: ${toPersian(resp.pct || 0)}٪</p>` : ''}
-      </div>`;
-  } catch (error) {
-    console.error('ثبت پاسخ در Supabase ناموفق بود:', error);
-    if (inner) inner.innerHTML = `<div class="success-card"><div class="s-icon" style="background:#dc2626"><i class="fa-solid fa-triangle-exclamation"></i></div><h3>ثبت پاسخ انجام نشد</h3><p>${escapeHtml(error.message || 'ارتباط با سرور برقرار نشد.')}</p><button class="exam-start-btn" onclick="studentSubmitExam()">تلاش دوباره</button></div>`;
+        <p>پاسخ‌های شما با موفقیت ثبت شد. از اینکه در این آزمون شرکت کردید سپاسگزاریم.</p>
+        ${exam.settings?.showScore !== false ? `
+          <p style="font-weight:800;color:#fff;font-size:1rem">
+            نتیجه شما: ${toPersian(pct)}٪
+          </p>
+        ` : ''}
+      </div>
+    `;
   }
 }
 
