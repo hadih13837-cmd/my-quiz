@@ -1,0 +1,333 @@
+/* ============================================================
+   sheets.css — استایل‌های شیت‌ها، مودال‌ها، ویزارد، تقویم
+   شامل: Bottom Sheet، شیت سوال، شیت تاریخ، ویزارد، مودال‌ها
+   ============================================================ */
+
+/* ===== Bottom Sheet ===== */
+.sheet-overlay{
+  position:fixed;inset:0;
+  background:rgba(0,0,0,.55);
+  backdrop-filter:blur(4px);
+  z-index:2500;
+  display:flex;align-items:flex-end;justify-content:center;
+  opacity:0;visibility:hidden;
+  transition:opacity .3s ease,visibility .3s ease;
+}
+.sheet-overlay.active{opacity:1;visibility:visible}
+
+.sheet-box{
+  background:#f2eee9;
+  width:100%;max-width:580px;
+  border-radius:28px 28px 0 0;
+  padding:14px 18px 22px;
+  max-height:92vh;overflow-y:auto;
+  transform:translateY(100%);
+  transition:transform .35s cubic-bezier(.4,0,.2,1);
+  position:relative;z-index:1;
+  scrollbar-width:none;-ms-overflow-style:none;
+}
+.sheet-box::-webkit-scrollbar{display:none}
+.sheet-overlay.active .sheet-box{transform:translateY(0)}
+
+.sheet-overlay[data-level="2"]{z-index:2600}
+.sheet-overlay[data-level="3"]{z-index:2700}
+
+.sheet-handle{
+  width:42px;height:4px;background:#cfc7bf;
+  border-radius:10px;margin:0 auto 10px;
+}
+.sheet-title{
+  text-align:center;font-size:1.08rem;font-weight:800;
+  margin-bottom:4px;color:#111;
+}
+.sheet-sub{
+  text-align:center;font-size:.78rem;color:#555;
+  margin-bottom:12px;font-weight:600;
+}
+
+/* ===== گرید نوع سوال ===== */
+.type-grid{
+  display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;
+}
+@media(max-width:480px){.type-grid{grid-template-columns:1fr 1fr}}
+
+.type-card{
+  background:#fff;border-radius:16px;padding:11px 6px;
+  text-align:center;cursor:pointer;border:none;
+  box-shadow:var(--shadow);transition:.2s;
+}
+.type-card:hover{transform:translateY(-2px)}
+.type-card i{
+  font-size:1.15rem;color:#222;display:block;margin-bottom:5px;
+}
+.type-card .t-name{font-weight:800;font-size:.76rem}
+.type-card .t-desc{font-size:.62rem;color:var(--muted);margin-top:2px}
+
+/* ===== ردیف گزینه با نمره ===== */
+.option-score-row{
+  display:flex;align-items:center;gap:8px;
+  margin-bottom:8px;background:#fff;border-radius:18px;
+  padding:6px 8px;box-shadow:0 2px 8px rgba(0,0,0,.03);
+}
+.option-score-row .del-opt{
+  background:#ffd6d6;color:#c62828;border:none;
+  width:34px;height:34px;border-radius:50%;
+  cursor:pointer;flex-shrink:0;
+}
+.option-score-row .opt-input{
+  flex:1;border:none;outline:none;padding:8px;
+  font-family:'Vazirmatn',sans-serif;font-size:.84rem;
+  background:transparent;min-width:0;
+}
+.option-score-row .score-wrap{
+  display:flex;align-items:center;gap:4px;
+  background:#f8f4f0;border-radius:12px;
+  padding:4px 8px;flex-shrink:0;
+}
+.option-score-row .score-wrap span{
+  font-size:.7rem;color:var(--muted);font-weight:700;
+}
+.option-score-row .score-input{
+  width:48px;border:none;outline:none;background:transparent;
+  font-family:'Vazirmatn',sans-serif;font-size:.82rem;
+  font-weight:800;text-align:center;
+}
+
+.add-opt-btn{
+  background:var(--orange);color:#111;border:none;
+  padding:8px 16px;border-radius:24px;
+  font-weight:700;font-size:.8rem;cursor:pointer;
+  display:inline-flex;align-items:center;gap:6px;
+  margin:4px auto 12px;
+}
+.score-hint{
+  background:#dbeafe;color:#1e40af;border-radius:16px;
+  padding:12px 14px;font-size:.76rem;line-height:1.8;
+  margin:10px 0;display:flex;gap:8px;align-items:flex-start;
+}
+.score-hint i{font-size:1.1rem;margin-top:2px}
+
+/* ===== دکمه‌های انتهای شیت ===== */
+.sheet-actions{display:flex;gap:10px;margin-top:12px}
+.sheet-actions .btn{flex:1;padding:13px;border-radius:16px;font-size:.9rem}
+
+.btn{
+  border:none;padding:11px 18px;border-radius:16px;
+  font-weight:800;font-size:.84rem;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;
+  gap:6px;font-family:'Vazirmatn',sans-serif;
+}
+.btn-primary{background:var(--orange);color:#111}
+.btn-primary:hover{background:var(--orange-dark);color:#fff}
+.btn-cancel{background:#ddd8d2;color:#222}
+.btn-danger-soft{background:#ffd6d6;color:#b91c1c}
+.btn-block{width:100%}
+
+/* ===== آپلود تصویر سوال ===== */
+.q-img-upload-box{
+  background:#fff;border-radius:20px;padding:24px 16px;
+  text-align:center;box-shadow:var(--shadow);cursor:pointer;
+  margin-bottom:14px;position:relative;overflow:hidden;
+  min-height:130px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+}
+.q-img-upload-box .qi-title{
+  font-weight:800;font-size:.9rem;color:#111;margin-bottom:6px;
+}
+.q-img-upload-box p{
+  font-size:.74rem;color:var(--muted);
+  line-height:1.8;margin-bottom:4px;
+}
+.q-img-preview-wrap{
+  position:relative;border-radius:20px;overflow:hidden;
+  box-shadow:var(--shadow);margin-bottom:14px;
+  height:150px;background-size:cover;background-position:center;
+}
+.q-img-preview-actions{
+  position:absolute;inset:0;background:rgba(0,0,0,.32);
+  display:flex;align-items:center;justify-content:center;gap:12px;
+}
+.q-img-act-btn{
+  width:44px;height:44px;border-radius:14px;border:none;
+  cursor:pointer;font-size:1.05rem;
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 4px 12px rgba(0,0,0,.25);
+}
+.q-img-act-btn.del{background:#fbd5d5;color:#991b1b}
+.q-img-act-btn.edit{background:#dbeafe;color:#1e40af}
+
+/* ===== تقویم شمسی ===== */
+.cal-box{background:#fff;border-radius:24px;padding:14px;margin:10px 0}
+.cal-head{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:4px 8px 12px;font-weight:800;font-size:.95rem;
+}
+.cal-head button{
+  border:none;background:transparent;font-size:1rem;
+  cursor:pointer;color:#555;padding:4px 8px;
+}
+.cal-grid{
+  display:grid;grid-template-columns:repeat(7,1fr);
+  gap:4px;text-align:center;
+}
+.cal-dow{
+  font-size:.74rem;color:var(--muted);
+  padding:6px 0;font-weight:700;
+}
+.cal-day{
+  padding:9px 0;border-radius:14px;font-size:.84rem;
+  font-weight:700;cursor:pointer;border:none;background:transparent;
+}
+.cal-day:hover{background:#fff1e6}
+.cal-day.selected{background:var(--orange);color:#111}
+.cal-day.empty{visibility:hidden}
+
+.time-row{
+  display:flex;align-items:center;justify-content:center;
+  gap:10px;margin:12px 0;
+}
+.time-box{
+  background:#fff;border-radius:20px;padding:10px 16px;
+  font-weight:800;font-size:.95rem;min-width:64px;
+  text-align:center;box-shadow:var(--shadow);
+}
+.time-box input{
+  border:none;outline:none;width:44px;text-align:center;
+  font-family:'Vazirmatn',sans-serif;font-weight:800;
+  font-size:.95rem;background:transparent;
+}
+
+/* ===== ویزارد ساخت آزمون ===== */
+.wizard-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.55);
+  backdrop-filter:blur(5px);z-index:2400;
+  display:flex;align-items:flex-end;justify-content:center;
+  opacity:0;visibility:hidden;
+  transition:opacity .3s,visibility .3s;
+}
+.wizard-overlay.active{opacity:1;visibility:visible}
+
+.wizard-box{
+  background:var(--bg);width:100%;max-width:620px;
+  border-radius:28px 28px 0 0;padding:14px 18px 22px;
+  max-height:92vh;overflow-y:auto;
+  box-shadow:0 -10px 60px rgba(0,0,0,.35);
+  transform:translateY(100%);
+  transition:transform .38s cubic-bezier(.4,0,.2,1);
+  scrollbar-width:none;-ms-overflow-style:none;
+}
+.wizard-box::-webkit-scrollbar{display:none}
+.wizard-overlay.active .wizard-box{transform:translateY(0)}
+
+.wizard-handle{
+  width:42px;height:4px;background:#cfc7bf;
+  border-radius:10px;margin:0 auto 10px;
+}
+.wizard-head{
+  display:flex;justify-content:space-between;align-items:center;
+  margin-bottom:10px;
+}
+.wizard-head h3{font-size:1.05rem;font-weight:800}
+.wizard-cancel{
+  background:transparent;border:none;font-size:.8rem;
+  font-weight:700;cursor:pointer;color:#555;
+}
+.wizard-step-label{
+  text-align:center;font-size:.76rem;
+  color:var(--muted);margin-bottom:12px;
+}
+
+.wizard-tabs{
+  display:flex;background:#fff;border-radius:30px;
+  padding:5px;gap:4px;margin-bottom:14px;box-shadow:var(--shadow);
+}
+.wizard-tabs button{
+  flex:1;border:none;background:transparent;padding:10px;
+  border-radius:26px;font-weight:700;font-size:.82rem;
+  cursor:pointer;font-family:'Vazirmatn',sans-serif;
+}
+.wizard-tabs button.active{background:var(--orange);color:#111}
+
+.wizard-pill-group{
+  display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;
+}
+.wizard-pill{
+  flex:1;min-width:110px;background:#fff;
+  border:2px solid transparent;border-radius:18px;padding:11px;
+  font-weight:700;font-size:.8rem;cursor:pointer;
+  font-family:'Vazirmatn',sans-serif;text-align:center;
+  transition:.2s;box-shadow:var(--shadow);
+}
+.wizard-pill.active{
+  background:var(--orange);color:#111;
+  border-color:var(--orange-dark);
+}
+.wizard-next{
+  background:var(--orange);color:#111;border:none;
+  padding:14px;border-radius:18px;font-weight:800;
+  font-size:.9rem;cursor:pointer;width:100%;margin-top:8px;
+}
+.wizard-tpl{
+  background:#fff;border-radius:18px;padding:14px;
+  font-weight:700;font-size:.84rem;text-align:center;
+  box-shadow:var(--shadow);cursor:pointer;margin-bottom:8px;
+}
+
+/* ===== مودال‌ها ===== */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.65);
+  backdrop-filter:blur(5px);display:none;
+  align-items:center;justify-content:center;
+  z-index:3000;padding:14px;
+}
+.modal-overlay.active{display:flex}
+
+.modal-box{
+  background:#fff;border-radius:24px;width:100%;
+  max-width:640px;max-height:88vh;overflow-y:auto;
+  box-shadow:0 24px 60px rgba(0,0,0,.35);
+  scrollbar-width:none;-ms-overflow-style:none;
+}
+.modal-box::-webkit-scrollbar{display:none}
+
+.modal-head{
+  padding:16px 20px;background:var(--orange);color:#111;
+  display:flex;justify-content:space-between;align-items:center;
+  position:sticky;top:0;z-index:2;border-radius:24px 24px 0 0;
+}
+.modal-close{
+  background:rgba(0,0,0,.12);border:none;
+  width:32px;height:32px;border-radius:50%;cursor:pointer;
+}
+.modal-body{padding:18px}
+
+.modal-msg{text-align:center;padding:16px}
+.modal-msg .m-icon{
+  width:70px;height:70px;border-radius:50%;
+  background:var(--orange);color:#111;
+  display:flex;align-items:center;justify-content:center;
+  font-size:2rem;margin:0 auto 14px;
+  box-shadow:0 0 24px rgba(255,158,100,.6);
+}
+.modal-msg h4{font-size:1.05rem;font-weight:800;margin-bottom:8px}
+.modal-msg p{
+  font-size:.86rem;color:#555;line-height:1.9;margin-bottom:16px;
+}
+.modal-actions{display:flex;gap:10px;justify-content:center}
+.modal-actions .btn{flex:1;padding:12px;border-radius:16px}
+
+/* ===== مودال رهاسازی ===== */
+.abandon-box{
+  background:#f5f0ea;border-radius:24px;padding:24px;
+  text-align:center;width:100%;max-width:460px;
+}
+.abandon-box h4{font-size:1.15rem;font-weight:800;margin-bottom:8px}
+.abandon-box p{font-size:.86rem;color:#555;margin-bottom:20px}
+.abandon-actions{display:flex;gap:10px}
+.abandon-actions button{
+  flex:1;padding:12px;border-radius:16px;
+  font-weight:800;font-size:.86rem;border:none;
+  cursor:pointer;font-family:'Vazirmatn',sans-serif;
+}
+.abandon-confirm{background:#f9c8c8;color:#7a1c1c}
+.abandon-cancel{background:#ddd8d2;color:#333}
