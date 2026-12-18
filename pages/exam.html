@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>آزمون | نظراتو</title>
+<link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="../css/student.css">
+</head>
+<body>
+
+<!-- صفحه مستقل آزمون (بدون هیچ وابستگی به پنل مدیریت) -->
+<section class="student-view active" id="studentView">
+  <div class="student-overlay"></div>
+  <div class="student-inner" id="studentInner">
+    <div class="exam-intro-card">
+      <div class="exam-intro-title">در حال بارگذاری آزمون...</div>
+    </div>
+  </div>
+</section>
+
+<!-- مودال گرافیکی (برای پیام‌های خطا) -->
+<div class="modal-overlay" id="graphicModal">
+  <div class="modal-box" style="max-width:420px">
+    <div class="modal-body" id="graphicModalBody"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="../js/core.js"></script>
+<script src="../js/student.js"></script>
+</body>
+</html>
