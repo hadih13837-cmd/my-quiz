@@ -13,7 +13,6 @@
 
 <div class="app-shell" id="appShell">
 
-  <!-- نوار ناوبری اصلی -->
   <nav class="side-dock" id="mainDock">
     <div class="dock-indicator" id="mainIndicator"></div>
     <button class="dock-btn" data-main="profile" onclick="navigateMain('profile')">
@@ -30,7 +29,6 @@
     </button>
   </nav>
 
-  <!-- نوار ناوبری صفحه جزئیات آزمون -->
   <nav class="side-dock exam-dock hidden" id="examDock">
     <div class="dock-indicator" id="examIndicator"></div>
     <button class="dock-btn active" data-etab="questions" onclick="switchExamTab('questions')">
@@ -50,7 +48,6 @@
 
   <main class="main-area" id="mainArea">
 
-    <!-- صفحه آزمون‌ها -->
     <section class="page active" id="page-exams">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
         <div class="page-title" style="margin:0;">آزمون‌ها</div>
@@ -61,7 +58,6 @@
       <div id="examsList" style="margin-top:18px;"></div>
     </section>
 
-    <!-- صفحه نظرسنجی‌ها -->
     <section class="page" id="page-forms">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
         <button class="new-btn-top" onclick="showGraphicModal('info','به‌زودی','بخش ساخت فرم جدید به‌زودی فعال می‌شود.')" style="margin-bottom:0;">
@@ -72,7 +68,6 @@
       <div id="formsList" class="list-grid" style="margin-top:18px;"></div>
     </section>
 
-    <!-- صفحه کارزارها -->
     <section class="page" id="page-campaigns">
       <div class="page-title">کارزارها</div>
       <div class="empty-campaign">
@@ -84,7 +79,6 @@
       </div>
     </section>
 
-    <!-- صفحه پروفایل -->
     <section class="page" id="page-profile">
       <div class="promo-banner"><i class="fa-regular fa-star"></i> برای ارتقای اشتراک کلیک کنید</div>
       <div class="profile-stats">
@@ -100,7 +94,6 @@
       <div class="copyright">نظراتو © ۲۰۲۶<br>تمامی حقوق محفوظ است</div>
     </section>
 
-    <!-- صفحه جزئیات آزمون -->
     <section class="page" id="page-examDetail">
       <div class="page-title" id="detailTitle" style="text-align:center;">تست</div>
 
@@ -113,7 +106,6 @@
         <button class="action-card" onclick="detailAction('copy')"><i class="fa-solid fa-clone"></i><span>کپی آزمون</span></button>
       </div>
 
-      <!-- تب سوال‌ها -->
       <div id="detailQuestionsTab">
         <div class="big-title">سوال‌های قبل از آزمون</div>
         <button class="new-q-btn" onclick="openTypeSheet('pre')"><i class="fa-solid fa-plus"></i> سوال جدید</button>
@@ -126,7 +118,6 @@
         </div>
       </div>
 
-      <!-- تب تنظیمات -->
       <div id="detailSettingsTab" class="hidden">
         <div class="big-title">تنظیمات</div>
         <div class="tabs-pill">
@@ -228,7 +219,6 @@
         </div>
       </div>
 
-      <!-- تب نتایج -->
       <div id="detailResultsTab" class="hidden">
         <div class="big-title">نتایج</div>
         <div id="examResultCards" class="results-grid"></div>
@@ -240,7 +230,6 @@
   </main>
 </div>
 
-<!-- ===== ویزارد ساخت آزمون ===== -->
 <div class="wizard-overlay" id="wizardOverlay">
   <div class="wizard-box">
     <div class="wizard-handle"></div>
@@ -254,7 +243,6 @@
   </div>
 </div>
 
-<!-- ===== مودال رهاسازی ===== -->
 <div class="modal-overlay" id="abandonModal">
   <div class="abandon-box">
     <h4>ساخت را رها می‌کنید؟</h4>
@@ -266,7 +254,6 @@
   </div>
 </div>
 
-<!-- ===== شیت انتخاب نوع سوال ===== -->
 <div class="sheet-overlay" id="typeSheet" data-level="1">
   <div class="sheet-box">
     <div class="sheet-handle"></div>
@@ -276,7 +263,6 @@
   </div>
 </div>
 
-<!-- ===== شیت فرم اطلاعات سوال ===== -->
 <div class="sheet-overlay" id="questionFormSheet" data-level="2">
   <div class="sheet-box">
     <div class="sheet-handle"></div>
@@ -358,7 +344,6 @@
   </div>
 </div>
 
-<!-- ===== شیت انتخاب تاریخ و ساعت ===== -->
 <div class="sheet-overlay" id="dateTimeSheet" data-level="3">
   <div class="sheet-box">
     <div class="sheet-handle"></div>
@@ -385,7 +370,6 @@
   </div>
 </div>
 
-<!-- ===== مودال جزئیات پاسخ‌دهنده ===== -->
 <div class="modal-overlay" id="resultModal">
   <div class="modal-box">
     <div class="modal-head">
@@ -396,7 +380,6 @@
   </div>
 </div>
 
-<!-- ===== مودال گرافیکی ===== -->
 <div class="modal-overlay" id="graphicModal">
   <div class="modal-box" style="max-width:420px">
     <div class="modal-body" id="graphicModalBody"></div>
@@ -405,28 +388,26 @@
 
 <div id="toast"></div>
 
-<!-- ===== بارگذاری اسکریپت‌ها ===== -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/supabase.js"></script>
 <script src="js/core.js"></script>
+<script src="js/supabase.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/exams.js"></script>
 <script src="js/questions.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/results.js"></script>
 <script>
-/* راه‌اندازی اولیه پنل مدیریت */
-window.addEventListener('DOMContentLoaded',()=>{
+window.addEventListener('DOMContentLoaded', () => {
   loadData();
-  if(!appData.exams) appData.exams=[];
-  const hash=window.location.hash.replace('#','')||'exams';
-  navigateMain(hash==='examDetail'?'exams':hash,false);
+  if (!appData.exams) appData.exams = [];
+  const hash = window.location.hash.replace('#', '') || 'exams';
+  navigateMain(hash === 'examDetail' ? 'exams' : hash, false);
   renderFormsList();
   renderExamsList();
-  setTimeout(()=>{
-    updateIndicator('mainDock','mainIndicator');
-    updateIndicator('examDock','examIndicator');
-  },120);
+  setTimeout(() => {
+    updateIndicator('mainDock', 'mainIndicator');
+    updateIndicator('examDock', 'examIndicator');
+  }, 120);
 });
 </script>
 </body>
