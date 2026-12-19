@@ -156,8 +156,7 @@ async function initStudentExam() {
       : 'url("https://images.unsplash.com/photo-1519817650390-64a93db51149?q=80&w=2000&auto=format&fit=crop")';
   }
 
-  document.title = (exam.title || 'آزمون') + ' | نظراتو';
-
+  document.title = (exam.title || 'آزمون') + ' | آزمون من';
   if (s.hideIntro) {
     studentStage = studentPreQuestions.length > 0 ? 'pre' : 'main';
     renderStudentStage();
