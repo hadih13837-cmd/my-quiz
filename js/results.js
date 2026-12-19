@@ -1,7 +1,11 @@
 /* ============================================================
-   results.js — نتایج، پاسخ‌دهندگان، خروجی CSV، تصحیح دستی
+   results.js — نتایج، جدول، صفحه‌بندی، تصحیح دستی، CSV
    ============================================================ */
 
+let resultsPage = 1;
+let resultsPageSize = 20;
+
+/* ===== رندر نتایج ===== */
 function renderExamResults() {
   const exam = currentExam;
   if (!exam) return;
@@ -29,49 +33,76 @@ function renderExamResults() {
     return;
   }
 
-  /* جدول مطابق تصویر دوم */
+  const totalPages = Math.max(1, Math.ceil(resps.length / resultsPageSize));
+  if (resultsPage > totalPages) resultsPage = totalPages;
+
+  const start = (resultsPage - 1) * resultsPageSize;
+  const pageItems = resps.slice().reverse().slice(start, start + resultsPageSize);
+
   list.innerHTML = `
-    <div style="background:#fff;border-radius:20px;overflow:hidden;box-shadow:var(--shadow);">
-      <table style="width:100%;border-collapse:collapse;font-size:.84rem;">
+    <div class="results-table-wrap">
+      <table class="results-table">
         <thead>
-          <tr style="background:#ff9e64;color:#111;">
-            <th style="padding:12px 10px;text-align:right;">#</th>
-            <th style="padding:12px 10px;text-align:right;">پاسخ‌دهنده</th>
-            <th style="padding:12px 10px;text-align:center;">تلاش</th>
-            <th style="padding:12px 10px;text-align:center;">تاریخ ثبت پاسخ</th>
-            <th style="padding:12px 10px;text-align:center;">امتیاز</th>
-            <th style="padding:12px 10px;text-align:center;">وضعیت تصحیح</th>
-            <th style="padding:12px 10px;text-align:center;">عملیات</th>
+          <tr>
+            <th>#</th>
+            <th>پاسخ‌دهنده</th>
+            <th>تلاش</th>
+            <th>تاریخ ثبت پاسخ</th>
+            <th>امتیاز</th>
+            <th>وضعیت تصحیح</th>
+            <th>عملیات</th>
           </tr>
         </thead>
         <tbody>
-          ${resps.slice().reverse().map((r, i) => {
-            const status = r.manualCount > 0
-              ? '<span style="background:#e5e7eb;color:#374151;padding:4px 10px;border-radius:14px;font-size:.72rem;font-weight:700;">نیازمند تصحیح دستی</span>'
-              : '<span style="background:#dcfce7;color:#166534;padding:4px 10px;border-radius:14px;font-size:.72rem;font-weight:700;">تصحیح شده</span>';
-
+          ${pageItems.map((r, i) => {
+            const idx = start + i + 1;
+            const status = (r.manualCount || 0) > 0
+              ? '<span class="grade-status manual">نیازمند تصحیح دستی</span>'
+              : '<span class="grade-status done">تصحیح شده</span>';
             return `
-              <tr style="border-bottom:1px solid #f0eae4;">
-                <td style="padding:12px 10px;">${toPersian(i + 1)}</td>
-                <td style="padding:12px 10px;font-weight:700;">${escapeHtml(r.studentName || 'ناشناس')}</td>
-                <td style="padding:12px 10px;text-align:center;">${toPersian(r.attempt || 1)}</td>
-                <td style="padding:12px 10px;text-align:center;color:#555;">${escapeHtml(r.date || '')}</td>
-                <td style="padding:12px 10px;text-align:center;font-weight:800;">${toPersian(r.totalScore ?? 0)} / ${toPersian(r.totalMaxScore ?? 0)}</td>
-                <td style="padding:12px 10px;text-align:center;">${status}</td>
-                <td style="padding:12px 10px;text-align:center;">
-                  <button onclick="showResultDetail('${exam.id}','${r.id}')" style="border:none;background:#cfe8ff;color:#0b5cab;width:34px;height:34px;border-radius:10px;cursor:pointer;margin-left:4px;"><i class="fa-solid fa-eye"></i></button>
-                  <button onclick="deleteResponse('${exam.id}','${r.id}')" style="border:none;background:#ffd6d6;color:#c62828;width:34px;height:34px;border-radius:10px;cursor:pointer;"><i class="fa-regular fa-trash-can"></i></button>
+              <tr>
+                <td>${toPersian(idx)}</td>
+                <td style="font-weight:700;">${escapeHtml(r.studentName || 'ناشناس')}</td>
+                <td>${toPersian(r.attempt || 1)}</td>
+                <td>${escapeHtml(r.date || '')}</td>
+                <td style="font-weight:800;">${toPersian((r.totalScore ?? 0).toFixed(0))} / ${toPersian((r.totalMaxScore ?? 0).toFixed(0))}</td>
+                <td>${status}</td>
+                <td>
+                  <button class="res-btn edit" title="تصحیح دستی" onclick="openManualGrade('${exam.id}','${r.id}')"><i class="fa-solid fa-pen"></i></button>
+                  <button class="res-btn eye" title="مشاهده پاسخ‌ها" onclick="showResultDetail('${exam.id}','${r.id}')"><i class="fa-solid fa-eye"></i></button>
+                  <button class="res-btn del" title="حذف" onclick="deleteResponse('${exam.id}','${r.id}')"><i class="fa-regular fa-trash-can"></i></button>
                 </td>
               </tr>
             `;
           }).join('')}
         </tbody>
       </table>
+      <div class="results-pagination">
+        <div>سطر ${toPersian(resultsPageSize)}</div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button onclick="changeResultsPage(${resultsPage - 1})" ${resultsPage <= 1 ? 'disabled' : ''}>‹ قبلی</button>
+          <span>صفحه ${toPersian(resultsPage)} از ${toPersian(totalPages)}</span>
+          <button onclick="changeResultsPage(${resultsPage + 1})" ${resultsPage >= totalPages ? 'disabled' : ''}>بعدی ›</button>
+        </div>
+      </div>
     </div>
   `;
 }
 
-/* ===== نمایش جزئیات پاسخ + تصحیح دستی ===== */
+function changeResultsPage(p) {
+  if (p < 1) return;
+  resultsPage = p;
+  renderExamResults();
+}
+
+function setRowsPerPage(n) {
+  resultsPageSize = n;
+  resultsPage = 1;
+  closeSheet('pageSizeSheet');
+  renderExamResults();
+}
+
+/* ===== جزئیات پاسخ‌دهنده (تصویر ۳) ===== */
 function showResultDetail(examId, respId) {
   const exam = appData.exams.find(e => e.id === examId);
   if (!exam) return;
@@ -82,49 +113,31 @@ function showResultDetail(examId, respId) {
   if (!body) return;
 
   const answersHtml = (resp.answers || []).map((a, idx) => {
-    let cls = 'neutral';
-    let st = '';
-    if (a.auto) {
-      if (a.isCorrect) { cls = 'correct'; st = '<span class="lc-status st-published">صحیح</span>'; }
-      else { cls = 'wrong'; st = '<span class="lc-status" style="background:#fee2e2;color:#991b1b">نادرست</span>'; }
-    } else {
-      st = '<span class="lc-status st-done">نیاز به تصحیح</span>';
-    }
-
-    /* فیلد تصحیح دستی برای سوالات غیر خودکار */
-    const manualHtml = !a.auto ? `
-      <div style="margin-top:8px;display:flex;align-items:center;gap:8px;">
-        <label style="font-size:.78rem;font-weight:700;">نمره دستی:</label>
-        <input type="number" step="0.01" min="0" max="${a.maxScore || 0}" value="${a.manualScore ?? ''}"
-               id="manualScore_${idx}"
-               style="width:80px;padding:6px 8px;border:1px solid #ddd;border-radius:10px;font-family:'Vazirmatn',sans-serif;">
-        <button onclick="saveManualScore('${exam.id}','${resp.id}',${idx})"
-                style="background:#ff9e64;color:#111;border:none;padding:6px 12px;border-radius:10px;font-weight:700;cursor:pointer;font-size:.78rem;">
-          ثبت نمره
-        </button>
-      </div>
-    ` : '';
+    const hasManual = !a.auto;
+    const isCorrect = a.auto && a.isCorrect;
 
     return `
-      <div class="answer-row ${cls}">
-        <div class="answer-q">${toPersian(idx + 1)}. ${escapeHtml(a.text || '')}</div>
-        <div class="answer-line"><span class="lbl">پاسخ کاربر:</span><span>${escapeHtml(a.userAnswer || '—')}</span></div>
-        <div class="answer-line"><span class="lbl">پاسخ صحیح:</span><span>${escapeHtml(a.correctAnswer || '—')}</span></div>
-        ${st}
-        ${manualHtml}
+      <div class="detail-q-card ${isCorrect ? 'correct' : (hasManual ? 'manual' : 'wrong')}">
+        <div class="detail-q-title">${toPersian(idx + 1)}. ${escapeHtml(a.text || '')}</div>
+        <div class="detail-q-answer">${escapeHtml(a.userAnswer || '—')}</div>
+        <div class="detail-q-score">
+          <span>امتیاز</span>
+          <span style="font-weight:800;">${toPersian(a.score ?? 0)} / ${toPersian(a.maxScore ?? 0)}</span>
+        </div>
+        ${hasManual ? `
+          <div class="detail-manual-bar">
+            <span><i class="fa-regular fa-lightbulb"></i> نیازمند تصحیح دستی</span>
+            <button class="detail-manual-btn" onclick="openManualGrade('${exam.id}','${resp.id}',${idx})">تصحیح کن</button>
+          </div>
+        ` : ''}
       </div>
     `;
   }).join('');
 
   body.innerHTML = `
-    <div style="margin-bottom:12px">
-      <div style="font-weight:800;font-size:1.05rem">${escapeHtml(resp.studentName || 'ناشناس')}</div>
-      <div style="font-size:.78rem;color:var(--muted)">${escapeHtml(exam.title || '')} • ${escapeHtml(resp.date || '')}</div>
-    </div>
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px">
-      <div class="result-big" style="padding:12px;margin:0"><div class="r-num">${toPersian(resp.autoCorrect || 0)}</div><div class="r-lbl" style="font-size:.72rem">صحیح</div></div>
-      <div class="result-big" style="padding:12px;margin:0"><div class="r-num">${toPersian(resp.autoTotal || 0)}</div><div class="r-lbl" style="font-size:.72rem">کل</div></div>
-      <div class="result-big" style="padding:12px;margin:0"><div class="r-num">${toPersian(resp.pct || 0)}٪</div><div class="r-lbl" style="font-size:.72rem">درصد</div></div>
+    <div style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;">
+      <div style="font-weight:800;font-size:1rem;">${escapeHtml(resp.studentName || 'ناشناس')}</div>
+      <div style="font-size:.78rem;color:var(--muted);">${toPersian(resp.pct || 0)}٪ • ${escapeHtml(resp.date || '')}</div>
     </div>
     ${answersHtml}
   `;
@@ -133,7 +146,66 @@ function showResultDetail(examId, respId) {
   if (modal) modal.classList.add('active');
 }
 
-/* ===== ذخیره نمره دستی ===== */
+/* ===== مودال تصحیح دستی (تصویر ۲) ===== */
+function openManualGrade(examId, respId, answerIdx = null) {
+  const exam = appData.exams.find(e => e.id === examId);
+  if (!exam) return;
+  const resp = (exam.responses || []).find(r => r.id === respId);
+  if (!resp) return;
+
+  const body = document.getElementById('manualGradeBody');
+  if (!body) return;
+
+  /* اگر answerIdx داده شده، همان سوال؛ وگرنه همه سوالات نیازمند تصحیح */
+  let targets = [];
+  if (answerIdx !== null) {
+    targets = [answerIdx];
+  } else {
+    resp.answers.forEach((a, i) => {
+      if (!a.auto || a.needsManual) targets.push(i);
+    });
+  }
+
+  if (targets.length === 0) {
+    body.innerHTML = '<p style="text-align:center;color:#555;padding:20px;">این پاسخ نیازی به تصحیح دستی ندارد.</p>';
+    return;
+  }
+
+  body.innerHTML = targets.map(idx => {
+    const a = resp.answers[idx];
+    return `
+      <div class="manual-grade-block">
+        <div class="manual-grade-q">${toPersian(idx + 1)}. ${escapeHtml(a.text || '')}</div>
+        <div class="manual-grade-answer">پاسخ: ${escapeHtml(a.userAnswer || '—')}</div>
+        <div class="manual-grade-range">بازه مجاز: ۰ تا ${toPersian(a.maxScore ?? 0)}</div>
+
+        <label class="manual-grade-label">امتیاز</label>
+        <input type="number" step="0.01" min="0" max="${a.maxScore ?? 0}"
+               id="manualInput_${idx}"
+               class="manual-grade-input"
+               value="${a.manualScore ?? ''}"
+               placeholder="امتیاز">
+
+        <label class="manual-grade-label">توضیح تصحیح (اختیاری)</label>
+        <textarea id="manualNote_${idx}" class="manual-grade-note"
+                  placeholder="توضیح تصحیح (اختیاری)">${escapeHtml(a.manualNote || '')}</textarea>
+
+        <button class="manual-grade-submit" onclick="saveManualScore('${exam.id}','${resp.id}',${idx})">
+          ثبت تصحیح
+        </button>
+      </div>
+    `;
+  }).join('');
+
+  const modal = document.getElementById('manualGradeModal');
+  if (modal) modal.classList.add('active');
+}
+
+function closeManualGradeModal() {
+  const modal = document.getElementById('manualGradeModal');
+  if (modal) modal.classList.remove('active');
+}
+
 function saveManualScore(examId, respId, answerIdx) {
   const exam = appData.exams.find(e => e.id === examId);
   if (!exam) return;
@@ -142,16 +214,22 @@ function saveManualScore(examId, respId, answerIdx) {
   const a = resp.answers[answerIdx];
   if (!a) return;
 
-  const input = document.getElementById('manualScore_' + answerIdx);
-  const val = parseFloat(faNumToEn(input?.value)) || 0;
+  const input = document.getElementById('manualInput_' + answerIdx);
+  const note = document.getElementById('manualNote_' + answerIdx);
+
+  let val = parseFloat(faNumToEn(input?.value)) || 0;
+  const maxSc = parseFloat(a.maxScore) || 0;
+  if (val < 0) val = 0;
+  if (val > maxSc) val = maxSc;
 
   a.manualScore = val;
   a.score = val;
+  a.manualNote = note?.value || '';
   a.auto = true;
-  a.isCorrect = val >= (a.maxScore || 0);
   a.needsManual = false;
+  a.isCorrect = val >= maxSc && maxSc > 0;
 
-  /* بازمحاسبه درصد */
+  /* بازمحاسبه */
   let totalMax = 0, totalUser = 0;
   resp.answers.forEach(x => {
     totalMax += parseFloat(x.maxScore) || 0;
@@ -163,12 +241,17 @@ function saveManualScore(examId, respId, answerIdx) {
   resp.manualCount = resp.answers.filter(x => x.needsManual).length;
 
   saveData();
-  closeResultModal();
+  closeManualGradeModal();
+
+  /* به‌روزرسانی مودال جزئیات اگر باز است */
+  if (document.getElementById('resultModal')?.classList.contains('active')) {
+    showResultDetail(examId, respId);
+  }
+
   renderExamResults();
-  showToast('نمره دستی ثبت شد', 'fa-check-circle');
+  showToast('تصحیح ثبت شد', 'fa-check-circle');
 }
 
-/* ===== حذف پاسخ ===== */
 function deleteResponse(examId, respId) {
   showGraphicModal('warn', 'حذف پاسخ', 'آیا از حذف این پاسخ مطمئن هستید؟', () => {
     const exam = appData.exams.find(e => e.id === examId);
@@ -181,7 +264,6 @@ function deleteResponse(examId, respId) {
   });
 }
 
-/* ===== خروجی CSV ===== */
 function exportReport(exam) {
   if (!exam) return;
   const rows = (exam.responses || []).map(r => {

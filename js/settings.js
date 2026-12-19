@@ -60,7 +60,6 @@ function setTimingMode(mode, silent) {
   const noneBtn = document.getElementById('timingNoneBtn');
   const totalBtn = document.getElementById('timingTotalBtn');
   const perBtn = document.getElementById('timingPerBtn');
-
   if (noneBtn) noneBtn.classList.toggle('active', mode === 'none');
   if (totalBtn) totalBtn.classList.toggle('active', mode === 'total');
   if (perBtn) perBtn.classList.toggle('active', mode === 'per');
@@ -74,7 +73,8 @@ function setTimingMode(mode, silent) {
       <div class="field-label">زمان کل (دقیقه)</div>
       <div class="field-box">
         <input type="number" id="totalTimeInput" value="${cur}" min="1"
-               onchange="if(currentExam){currentExam.settings.totalTime=parseInt(faNumToEn(this.value))||20;currentExam.duration=currentExam.settings.totalTime;markDirty()}">
+               oninput="if(currentExam){currentExam.settings.totalTime=parseInt(faNumToEn(this.value))||20;currentExam.duration=currentExam.settings.totalTime;markDirty();}"
+               onchange="if(currentExam){currentExam.settings.totalTime=parseInt(faNumToEn(this.value))||20;currentExam.duration=currentExam.settings.totalTime;saveData();}">
       </div>
     `;
   } else if (mode === 'per') {
@@ -83,13 +83,15 @@ function setTimingMode(mode, silent) {
       <div class="field-label">زمان هر سوال (ثانیه)</div>
       <div class="field-box">
         <input type="number" id="perTimeInput" value="${cur}" min="1"
-               onchange="if(currentExam){currentExam.settings.perQuestion=parseInt(faNumToEn(this.value))||60;markDirty()}">
+               oninput="if(currentExam){currentExam.settings.perQuestion=parseInt(faNumToEn(this.value))||60;markDirty();}"
+               onchange="if(currentExam){currentExam.settings.perQuestion=parseInt(faNumToEn(this.value))||60;saveData();}">
       </div>
     `;
   } else {
     extra.innerHTML = '';
   }
 }
+
 
 /* ===== حد نصاب‌ها ===== */
 function renderThresholds() {
