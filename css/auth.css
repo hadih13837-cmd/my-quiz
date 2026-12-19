@@ -1,0 +1,58 @@
+/* ============================================================
+   auth.css — استایل صفحه ورود و ثبت‌نام
+   ============================================================ */
+.auth-screen{
+  position:fixed;inset:0;z-index:5000;
+  background:linear-gradient(135deg,#f2eee9 0%,#ffe4d1 100%);
+  display:flex;align-items:center;justify-content:center;padding:20px;
+}
+.auth-screen.hidden{display:none}
+.auth-card{
+  background:#fff;border-radius:28px;padding:32px 28px;
+  width:100%;max-width:420px;box-shadow:0 20px 60px rgba(40,30,20,.15);
+  text-align:center;
+}
+.auth-logo{
+  width:70px;height:70px;border-radius:50%;
+  background:var(--orange);color:#111;
+  display:flex;align-items:center;justify-content:center;
+  font-size:2rem;margin:0 auto 14px;
+  box-shadow:0 8px 22px rgba(255,158,100,.45);
+}
+.auth-card h2{font-size:1.4rem;font-weight:800;margin-bottom:4px;}
+.auth-sub{font-size:.82rem;color:var(--muted);margin-bottom:20px;font-weight:600;}
+.auth-tabs{
+  display:flex;background:#f2eee9;border-radius:26px;
+  padding:4px;gap:4px;margin-bottom:18px;
+}
+.auth-tabs button{
+  flex:1;border:none;background:transparent;padding:10px;
+  border-radius:22px;font-weight:700;font-size:.84rem;
+  cursor:pointer;font-family:'Vazirmatn',sans-serif;color:#333;
+}
+.auth-tabs button.active{background:var(--orange);color:#111;}
+.auth-field{text-align:right;margin-bottom:12px;}
+.auth-field label{
+  display:block;font-size:.78rem;font-weight:700;
+  color:#333;margin-bottom:6px;
+}
+.auth-field input{
+  width:100%;padding:12px 14px;border:1.5px solid #e5dfd8;
+  border-radius:14px;font-family:'Vazirmatn',sans-serif;
+  font-size:.86rem;outline:none;background:#faf7f3;
+  transition:.2s;
+}
+.auth-field input:focus{border-color:var(--orange);background:#fff;}
+.auth-submit{
+  width:100%;background:var(--orange);color:#111;border:none;
+  padding:13px;border-radius:16px;font-weight:800;font-size:.9rem;
+  cursor:pointer;font-family:'Vazirmatn',sans-serif;margin-top:8px;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  box-shadow:0 6px 16px rgba(255,158,100,.35);transition:.2s;
+}
+.auth-submit:hover{background:var(--orange-dark);color:#fff;}
+.auth-error{
+  background:#fee2e2;color:#991b1b;border-radius:12px;
+  padding:10px 14px;font-size:.78rem;font-weight:700;
+  margin-top:12px;text-align:center;
+}

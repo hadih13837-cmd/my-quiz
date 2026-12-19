@@ -1,0 +1,119 @@
+/* ============================================================
+   results.css — استایل بخش نتایج، جدول، تصحیح دستی
+   ============================================================ */
+
+.results-table-wrap{
+  background:#fff;border-radius:20px;overflow:hidden;
+  box-shadow:var(--shadow);
+}
+.results-table{
+  width:100%;border-collapse:collapse;font-size:.84rem;
+}
+.results-table thead tr{
+  background:#ff9e64;color:#111;
+}
+.results-table th{
+  padding:12px 10px;text-align:right;font-weight:800;
+  white-space:nowrap;
+}
+.results-table th:first-child{text-align:center;}
+.results-table td{
+  padding:14px 10px;border-bottom:1px solid #f0eae4;
+  vertical-align:middle;
+}
+.results-table td:first-child{text-align:center;color:#555;font-weight:700;}
+.results-table tr:hover td{background:#faf7f3;}
+
+.grade-status{
+  display:inline-block;padding:4px 10px;border-radius:14px;
+  font-size:.72rem;font-weight:700;white-space:nowrap;
+}
+.grade-status.manual{background:#e5e7eb;color:#374151;}
+.grade-status.done{background:#dcfce7;color:#166534;}
+
+.res-btn{
+  border:none;width:34px;height:34px;border-radius:10px;
+  cursor:pointer;margin-left:4px;display:inline-flex;
+  align-items:center;justify-content:center;font-size:.85rem;
+}
+.res-btn.edit{background:#ffd9bd;color:#a94b00;}
+.res-btn.eye{background:#cfe8ff;color:#0b5cab;}
+.res-btn.del{background:#ffd6d6;color:#c62828;}
+
+.results-pagination{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:12px 16px;background:#ff9e64;color:#111;font-weight:700;font-size:.8rem;
+}
+.results-pagination button{
+  border:none;background:rgba(0,0,0,.12);color:#111;
+  padding:6px 14px;border-radius:14px;cursor:pointer;
+  font-family:'Vazirmatn',sans-serif;font-weight:700;font-size:.78rem;
+}
+.results-pagination button:disabled{opacity:.4;cursor:not-allowed;}
+
+/* کارت‌های خلاصه نتایج */
+.results-grid{
+  display:grid;grid-template-columns:repeat(4,1fr);
+  gap:14px;margin-bottom:18px;
+}
+@media(max-width:700px){.results-grid{grid-template-columns:repeat(2,1fr);}}
+
+/* مودال جزئیات */
+.detail-q-card{
+  background:#faf7f3;border-radius:18px;padding:14px 16px;
+  margin-bottom:12px;border:1.5px solid #f0eae4;
+}
+.detail-q-card.correct{border-color:#86efac;background:#f0fdf4;}
+.detail-q-card.wrong{border-color:#fca5a5;background:#fef2f2;}
+.detail-q-card.manual{border-color:#bae6fd;background:#f0f9ff;}
+.detail-q-title{font-weight:800;font-size:.88rem;margin-bottom:8px;}
+.detail-q-answer{
+  background:#fff;border-radius:12px;padding:10px 14px;
+  font-size:.84rem;font-weight:600;margin-bottom:8px;
+}
+.detail-q-score{
+  display:flex;justify-content:space-between;align-items:center;
+  font-size:.78rem;color:#555;margin-bottom:6px;
+}
+.detail-manual-bar{
+  display:flex;justify-content:space-between;align-items:center;
+  background:#dbeafe;color:#1e40af;border-radius:14px;
+  padding:8px 12px;font-size:.78rem;font-weight:700;
+}
+.detail-manual-btn{
+  background:#ff9e64;color:#111;border:none;padding:6px 14px;
+  border-radius:14px;font-weight:800;font-size:.78rem;cursor:pointer;
+  font-family:'Vazirmatn',sans-serif;
+}
+
+/* مودال تصحیح دستی */
+.manual-grade-block{
+  background:#faf7f3;border-radius:18px;padding:16px;
+  margin-bottom:14px;text-align:right;
+}
+.manual-grade-q{font-weight:800;font-size:.88rem;margin-bottom:6px;}
+.manual-grade-answer{
+  background:#fff;border-radius:12px;padding:10px 14px;
+  font-size:.84rem;font-weight:600;margin-bottom:8px;
+}
+.manual-grade-range{font-size:.76rem;color:#555;margin-bottom:10px;}
+.manual-grade-label{
+  display:block;font-size:.78rem;font-weight:700;
+  color:#333;margin:8px 0 6px;
+}
+.manual-grade-input{
+  width:100%;padding:10px 14px;border:1.5px solid #e5dfd8;
+  border-radius:14px;font-family:'Vazirmatn',sans-serif;
+  font-size:.86rem;outline:none;background:#fff;
+}
+.manual-grade-note{
+  width:100%;padding:10px 14px;border:1.5px solid #e5dfd8;
+  border-radius:14px;font-family:'Vazirmatn',sans-serif;
+  font-size:.86rem;outline:none;background:#fff;
+  min-height:70px;resize:vertical;
+}
+.manual-grade-submit{
+  width:100%;background:#ff9e64;color:#111;border:none;
+  padding:11px;border-radius:14px;font-weight:800;font-size:.86rem;
+  cursor:pointer;font-family:'Vazirmatn',sans-serif;margin-top:10px;
+}
