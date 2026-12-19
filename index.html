@@ -8,10 +8,63 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <link rel="stylesheet" href="css/main.css">
 <link rel="stylesheet" href="css/sheets.css">
+<link rel="stylesheet" href="css/auth.css">
+<link rel="stylesheet" href="css/results.css">
 </head>
 <body>
 
-<div class="app-shell" id="appShell">
+<!-- ===== صفحه ورود / ثبت‌نام ===== -->
+<div class="auth-screen" id="authScreen">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <i class="fa-solid fa-graduation-cap"></i>
+    </div>
+    <h2>آزمون من</h2>
+    <p class="auth-sub">برای مدیریت آزمون‌ها وارد شوید</p>
+
+    <div class="auth-tabs">
+      <button class="active" id="authLoginTab" onclick="switchAuthTab('login')">ورود</button>
+      <button id="authRegisterTab" onclick="switchAuthTab('register')">ثبت‌نام</button>
+    </div>
+
+    <div id="authLoginForm">
+      <div class="auth-field">
+        <label>ایمیل</label>
+        <input type="email" id="loginEmail" placeholder="example@mail.com" autocomplete="email">
+      </div>
+      <div class="auth-field">
+        <label>رمز عبور</label>
+        <input type="password" id="loginPassword" placeholder="••••••••" autocomplete="current-password">
+      </div>
+      <button class="auth-submit" onclick="doLogin()">
+        <i class="fa-solid fa-right-to-bracket"></i> ورود به حساب
+      </button>
+    </div>
+
+    <div id="authRegisterForm" class="hidden">
+      <div class="auth-field">
+        <label>نام و نام خانوادگی</label>
+        <input type="text" id="regName" placeholder="مثلاً هادی محمدی">
+      </div>
+      <div class="auth-field">
+        <label>ایمیل</label>
+        <input type="email" id="regEmail" placeholder="example@mail.com" autocomplete="email">
+      </div>
+      <div class="auth-field">
+        <label>رمز عبور</label>
+        <input type="password" id="regPassword" placeholder="حداقل ۶ کاراکتر" autocomplete="new-password">
+      </div>
+      <button class="auth-submit" onclick="doRegister()">
+        <i class="fa-solid fa-user-plus"></i> ساخت حساب
+      </button>
+    </div>
+
+    <div class="auth-error hidden" id="authError"></div>
+  </div>
+</div>
+
+<!-- ===== اپلیکیشن اصلی ===== -->
+<div class="app-shell hidden" id="appShell">
 
   <nav class="side-dock" id="mainDock">
     <div class="dock-indicator" id="mainIndicator"></div>
@@ -83,26 +136,37 @@
       <div class="promo-banner"><i class="fa-regular fa-star"></i> برای ارتقای اشتراک کلیک کنید</div>
       <div class="profile-stats">
         <div class="stat-big"><div class="num">۰ مگابایت</div><div class="lbl">حجم فضای ذخیره‌سازی</div></div>
-        <div class="stat-big"><div class="num dark">۱ عدد</div><div class="lbl">اعتبار انتشار آزمون</div></div>
+        <div class="stat-big"><div class="num dark" id="userExamCredits">۱ عدد</div><div class="lbl">اعتبار انتشار آزمون</div></div>
         <div class="stat-big"><div class="num">۰ عدد</div><div class="lbl">اعتبار ارسال رمز یکبارمصرف باقی‌مانده</div></div>
       </div>
-      <div class="profile-row highlight" onclick="showGraphicModal('info','مدیریت اشتراک','به‌زودی امکان خرید اعتبار فراهم می‌شود.')"><span>مدیریت اشتراک و خرید اعتبار</span><i class="fa-solid fa-chevron-left"></i></div>
+      <div class="profile-row highlight" id="userProfileRow" onclick="showGraphicModal('info','مدیریت اشتراک','به‌زودی امکان خرید اعتبار فراهم می‌شود.')">
+        <span id="userEmailLabel">مدیریت اشتراک و خرید اعتبار</span>
+        <i class="fa-solid fa-chevron-left"></i>
+      </div>
       <div class="profile-row" onclick="showGraphicModal('info','ویرایش اطلاعات','به‌زودی قابل ویرایش خواهد بود.')"><span>ویرایش اطلاعات حساب</span><i class="fa-solid fa-chevron-left"></i></div>
       <div class="profile-row" onclick="showGraphicModal('info','پشتیبانی','با ما تماس بگیرید.')"><span>تماس با پشتیبانی</span><i class="fa-solid fa-chevron-left"></i></div>
-      <div class="profile-row" onclick="showGraphicModal('info','درباره آزمون من','نسخه ۶.۰')"><span>درباره آزمون من</span><i class="fa-solid fa-chevron-left"></i></div>      <div class="profile-row logout" onclick="showGraphicModal('warn','خروج از حساب','آیا از حساب خود خارج می‌شوید؟',()=>{closeGraphicModal();showToast('از حساب خارج شدید','fa-right-from-bracket')})"><span>خروج از حساب</span></div>
-      "<div class="copyright">آزمون من (My Quiz) © ۲۰۲۶<br>تمامی حقوق محفوظ است</div>
+      <div class="profile-row" onclick="showGraphicModal('info','درباره آزمون من','نسخه ۶.۰')"><span>درباره آزمون من</span><i class="fa-solid fa-chevron-left"></i></div>
+      <div class="profile-row logout" onclick="doLogout()"><span>خروج از حساب</span></div>
+      <div class="copyright">آزمون من (My Quiz) © ۲۰۲۶<br>تمامی حقوق محفوظ است</div>
     </section>
 
     <section class="page" id="page-examDetail">
+      <div class="detail-topbar">
+        <button class="detail-back-btn" onclick="navigateMain('exams')">
+          <i class="fa-solid fa-chevron-right"></i> بازگشت
+        </button>
+        <div class="detail-badge" id="detailUserBadge">نظراتو | راهنمای تصمیم‌های بزرگ</div>
+      </div>
+
       <div class="page-title" id="detailTitle" style="text-align:center;">تست</div>
 
       <div class="action-grid">
-        <button class="action-card" onclick="detailAction('preview')"><i class="fa-solid fa-magnifying-glass"></i><span>پیش‌نمایش</span></button>
-        <button class="action-card" onclick="detailAction('report')"><i class="fa-solid fa-file-arrow-down"></i><span>دانلود گزارش</span></button>
+        <button class="action-card danger" onclick="detailAction('delete')"><i class="fa-regular fa-trash-can"></i><span>حذف آزمون</span></button>
         <button class="action-card" onclick="detailAction('link')"><i class="fa-solid fa-link"></i><span>دریافت لینک</span></button>
-        <button class="action-card danger" onclick="detailAction('delete')"><i class="fa-solid fa-trash-can"></i><span>حذف آزمون</span></button>
-        <button class="action-card" id="publishBtn" onclick="detailAction('publish')"><i class="fa-solid fa-upload"></i><span>انتشار آزمون</span></button>
+        <button class="action-card" onclick="detailAction('report')"><i class="fa-solid fa-file-arrow-down"></i><span>دانلود گزارش</span></button>
+        <button class="action-card" onclick="detailAction('preview')"><i class="fa-solid fa-magnifying-glass"></i><span>پیش‌نمایش</span></button>
         <button class="action-card" onclick="detailAction('copy')"><i class="fa-solid fa-clone"></i><span>کپی آزمون</span></button>
+        <button class="action-card" id="publishBtn" onclick="detailAction('publish')"><i class="fa-solid fa-upload"></i><span>لغو انتشار</span></button>
       </div>
 
       <div id="detailQuestionsTab">
@@ -187,7 +251,7 @@
           </div>
 
           <div class="field-label">تعداد تلاش مجاز</div>
-          <div class="field-box"><input type="number" id="maxAttemptsInput" value="1" min="1" onchange="markDirty()"></div>
+          <div class="field-box"><input type="number" id="maxAttemptsInput" value="1" min="1" oninput="markDirty()" onchange="saveExamDetail()"></div>
 
           <div class="field-label">احراز هویت پاسخ‌دهندگان</div>
           <div class="tabs-pill" style="margin:0 0 14px;max-width:100%">
@@ -221,7 +285,7 @@
       <div id="detailResultsTab" class="hidden">
         <div class="big-title">نتایج</div>
         <div id="examResultCards" class="results-grid"></div>
-        <div class="big-title" style="font-size:1rem">لیست پاسخ‌دهندگان</div>
+        <div class="big-title" style="font-size:1rem">پاسخ‌های ثبت‌شده</div>
         <div id="examResponderList"></div>
       </div>
     </section>
@@ -369,13 +433,40 @@
   </div>
 </div>
 
+<!-- شیت انتخاب تعداد سطر در هر صفحه (تصویر ۴) -->
+<div class="sheet-overlay" id="pageSizeSheet" data-level="3">
+  <div class="sheet-box">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">تعداد سطرهای هر صفحه</div>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+      <button class="wizard-pill" onclick="setRowsPerPage(10)" style="width:100%;">۱۰ سطر</button>
+      <button class="wizard-pill active" onclick="setRowsPerPage(20)" style="width:100%;background:var(--orange);color:#111;">۲۰ سطر</button>
+      <button class="wizard-pill" onclick="setRowsPerPage(50)" style="width:100%;">۵۰ سطر</button>
+    </div>
+  </div>
+</div>
+
+<!-- مودال جزئیات پاسخ آزمون (تصویر ۳) -->
 <div class="modal-overlay" id="resultModal">
-  <div class="modal-box">
-    <div class="modal-head">
-      <h3>جزئیات پاسخ‌دهنده</h3>
-      <button class="modal-close" onclick="closeResultModal()"><i class="fa-solid fa-xmark"></i></button>
+  <div class="modal-box" style="max-width:520px;border-radius:24px;">
+    <div class="modal-head" style="background:#f5f0ea;color:#111;justify-content:space-between;">
+      <button class="modal-close" onclick="closeResultModal()" style="width:auto;padding:0 10px;font-weight:700;font-size:.82rem;">بستن</button>
+      <h3 style="font-size:1.05rem;font-weight:800;">جزئیات پاسخ آزمون</h3>
+      <span></span>
     </div>
     <div class="modal-body" id="resultModalBody"></div>
+  </div>
+</div>
+
+<!-- مودال تصحیح دستی (تصویر ۲) -->
+<div class="modal-overlay" id="manualGradeModal">
+  <div class="modal-box" style="max-width:480px;border-radius:24px;">
+    <div class="modal-head" style="background:#f5f0ea;color:#111;justify-content:space-between;">
+      <button class="modal-close" onclick="closeManualGradeModal()" style="width:auto;padding:0 10px;font-weight:700;font-size:.82rem;">بستن</button>
+      <h3 style="font-size:1.05rem;font-weight:800;">تصحیح دستی</h3>
+      <span></span>
+    </div>
+    <div class="modal-body" id="manualGradeBody"></div>
   </div>
 </div>
 
@@ -391,22 +482,16 @@
 <script src="js/core.js"></script>
 <script src="js/supabase.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/auth.js"></script>
 <script src="js/exams.js"></script>
 <script src="js/questions.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/results.js"></script>
 <script>
-window.addEventListener('DOMContentLoaded', () => {
+window.addEventListener('DOMContentLoaded', async () => {
   loadData();
   if (!appData.exams) appData.exams = [];
-  const hash = window.location.hash.replace('#', '') || 'exams';
-  navigateMain(hash === 'examDetail' ? 'exams' : hash, false);
-  renderFormsList();
-  renderExamsList();
-  setTimeout(() => {
-    updateIndicator('mainDock', 'mainIndicator');
-    updateIndicator('examDock', 'examIndicator');
-  }, 120);
+  await initAuthUI();
 });
 </script>
 </body>
